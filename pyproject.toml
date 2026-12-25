@@ -1,0 +1,17 @@
+[project]
+name = "hennint"
+version = "0.1.0"
+description = "From-scratch LLM architecture and looped latent reasoning lab"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "torch>=2.5",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

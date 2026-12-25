@@ -1,0 +1,21 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Throwaway learning artifacts & scratch
+.archive/
+
+# Datasets, checkpoints, and logs
+data/
+checkpoints/
+runs/
+*.pt
+*.pth
+*.bin
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

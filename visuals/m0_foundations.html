@@ -1,0 +1,3374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Milestone 0: LLM Foundations — Interactive Visualizer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-deep: #0b1120;
+    --card: #1e293b;
+    --card-alt: #162033;
+    --border: #334155;
+    --border-strong: #475569;
+    --text: #f1f5f9;
+    --text-dim: #cbd5e1;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.14);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 10px 30px rgba(2, 6, 23, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 12% 0%, #172554 0%, var(--bg) 38%, var(--bg-deep) 100%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Header & Tabs */
+  .app-shell {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 24px 20px 64px;
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .brand-kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .offline-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+
+  .offline-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 6px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 24px;
+    position: sticky;
+    top: 10px;
+    z-index: 30;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 24px rgba(2, 6, 23, 0.35);
+  }
+
+  .tab-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 11px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    text-align: center;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    background: rgba(51, 65, 85, 0.45);
+  }
+
+  .tab-btn.active {
+    background: var(--card);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.14);
+  }
+
+  .tab-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(148, 163, 184, 0.15);
+    color: inherit;
+    flex-shrink: 0;
+  }
+
+  .tab-btn.active .tab-num {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  .tab-panel {
+    display: none;
+    animation: fadeSlide 0.25s ease;
+  }
+
+  .tab-panel.active {
+    display: block;
+  }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Common Cards & Controls */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .card + .card {
+    margin-top: 18px;
+  }
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-desc {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-deep);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .badge.cyan { color: var(--cyan); border-color: rgba(56, 189, 248, 0.4); background: var(--cyan-soft); }
+  .badge.emerald { color: var(--emerald); border-color: rgba(52, 211, 153, 0.4); background: var(--emerald-soft); }
+  .badge.amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.4); background: var(--amber-soft); }
+  .badge.rose { color: var(--rose); border-color: rgba(251, 113, 133, 0.4); background: var(--rose-soft); }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--card-alt);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.16s ease;
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    transform: translateY(-1px);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn.primary {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #e0f2fe;
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.28);
+  }
+
+  .btn.emerald {
+    background: rgba(52, 211, 153, 0.16);
+    border-color: rgba(52, 211, 153, 0.5);
+    color: #d1fae5;
+  }
+
+  .btn.emerald:hover:not(:disabled) {
+    background: rgba(52, 211, 153, 0.26);
+  }
+
+  .btn.amber {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: rgba(251, 191, 36, 0.5);
+    color: #fef3c7;
+  }
+
+  .btn.amber:hover:not(:disabled) {
+    background: rgba(251, 191, 36, 0.26);
+  }
+
+  .btn.rose {
+    background: rgba(251, 113, 133, 0.14);
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #ffe4e6;
+  }
+
+  .btn.rose:hover:not(:disabled) {
+    background: rgba(251, 113, 133, 0.24);
+  }
+
+  .btn.active-pill {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .callout {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--cyan);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    font-size: 13.5px;
+    color: var(--text-dim);
+  }
+
+  .callout.amber { border-left-color: var(--amber); }
+  .callout.emerald { border-left-color: var(--emerald); }
+  .callout.rose { border-left-color: var(--rose); }
+
+  input[type="text"] {
+    background: var(--bg-deep);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    border: 2px solid var(--bg-deep);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    border: 2px solid var(--bg-deep);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    cursor: pointer;
+  }
+
+  /* ============ TAB 1: SHAPES & BROADCASTING ============ */
+  .tensor-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .tensor-card {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .tensor-card:hover {
+    border-color: rgba(56, 189, 248, 0.5);
+    transform: translateY(-2px);
+  }
+
+  .tensor-card-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tensor-card-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .tensor-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .tensor-stage {
+    flex: 1;
+    min-height: 145px;
+    background: var(--bg-deep);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .t-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    border-radius: 4px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.14);
+    color: #e0f2fe;
+    transition: background 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+    cursor: default;
+  }
+
+  .t-cell:hover {
+    background: rgba(56, 189, 248, 0.35);
+    border-color: var(--cyan);
+    transform: scale(1.08);
+    z-index: 2;
+  }
+
+  .t-scalar {
+    width: 60px;
+    height: 60px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 10px;
+    border-color: rgba(52, 211, 153, 0.6);
+    background: rgba(52, 211, 153, 0.15);
+    color: var(--emerald);
+  }
+
+  .t-vec {
+    display: flex;
+    gap: 5px;
+  }
+
+  .t-vec .t-cell {
+    width: 44px;
+    height: 40px;
+    font-size: 12px;
+  }
+
+  .t-mat {
+    display: grid;
+    grid-template-columns: repeat(3, 38px);
+    gap: 5px;
+  }
+
+  .t-mat .t-cell {
+    height: 32px;
+    font-size: 11px;
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(251, 191, 36, 0.12);
+    color: #fef3c7;
+  }
+
+  .t-cube-wrap {
+    position: relative;
+    width: 176px;
+    height: 118px;
+  }
+
+  .t-slice {
+    position: absolute;
+    padding: 6px;
+    border-radius: 7px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(15, 23, 42, 0.94);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    transition: transform 0.22s ease, opacity 0.22s ease, border-color 0.22s ease;
+  }
+
+  .t-slice.back {
+    top: 2px;
+    left: 24px;
+    opacity: 0.72;
+    border-color: rgba(251, 191, 36, 0.5);
+  }
+
+  .t-slice.front {
+    top: 22px;
+    left: 4px;
+    z-index: 2;
+  }
+
+  .t-cube-wrap.peek-back .t-slice.back {
+    z-index: 3;
+    opacity: 1;
+    transform: translate(-6px, 8px);
+    border-color: var(--amber);
+  }
+
+  .t-cube-wrap.peek-back .t-slice.front {
+    opacity: 0.4;
+    transform: translate(6px, -6px);
+  }
+
+  .t-slice-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 18px);
+    gap: 3px;
+  }
+
+  .t-slice-grid .t-cell {
+    width: 18px;
+    height: 14px;
+    font-size: 0;
+    border-radius: 3px;
+  }
+
+  .t-slice.back .t-slice-grid .t-cell {
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(251, 191, 36, 0.16);
+  }
+
+  .t-slice-label {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .tensor-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .tensor-hover-readout {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    min-height: 16px;
+  }
+
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+  }
+
+  .compare-box {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .compare-box.ew { border-top: 3px solid var(--cyan); }
+  .compare-box.bc { border-top: 3px solid var(--amber); }
+
+  .compare-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .compare-visual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--bg-deep);
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    flex-wrap: wrap;
+  }
+
+  /* Broadcasting Simulator */
+  .bc-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+    margin-bottom: 18px;
+  }
+
+  .bc-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .bc-input-group label {
+    font-size: 11.5px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .bc-input-group input {
+    width: 148px;
+  }
+
+  .bc-op-toggle {
+    display: inline-flex;
+    background: var(--bg-deep);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .bc-op-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    width: 34px;
+    height: 30px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .bc-op-toggle button.active {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  .bc-stage {
+    display: grid;
+    grid-template-columns: 1.25fr 0.9fr;
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .bc-align-card {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 18px;
+    overflow-x: auto;
+  }
+
+  .bc-table {
+    border-collapse: separate;
+    border-spacing: 10px 10px;
+    margin: 0 auto;
+  }
+
+  .bc-row-label {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: right;
+    padding-right: 6px;
+    white-space: nowrap;
+  }
+
+  .bc-axis-hdr {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    padding-bottom: 2px;
+  }
+
+  .bc-cell {
+    min-width: 78px;
+    height: 48px;
+    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 16px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    position: relative;
+    transition: all 0.2s ease;
+  }
+
+  .bc-cell .sub {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-top: 1px;
+    opacity: 0.9;
+  }
+
+  .bc-cell.match {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--cyan);
+  }
+
+  .bc-cell.stretch {
+    border: 2px dashed var(--amber);
+    background: var(--amber-soft);
+    color: var(--amber);
+    animation: stretchPulse 2s ease-in-out infinite;
+  }
+
+  .bc-cell.padded {
+    border: 2px dashed rgba(251, 191, 36, 0.65);
+    background: rgba(251, 191, 36, 0.07);
+    color: rgba(251, 191, 36, 0.92);
+  }
+
+  .bc-cell.conflict {
+    border: 2px solid var(--rose);
+    background: var(--rose-soft);
+    color: var(--rose);
+    box-shadow: 0 0 18px rgba(251, 113, 133, 0.28);
+    animation: shakeOnce 0.35s ease;
+  }
+
+  .bc-cell.result-ok {
+    border-color: rgba(52, 211, 153, 0.65);
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+
+  .bc-cell.result-err {
+    border: 2px solid var(--rose);
+    background: rgba(251, 113, 133, 0.16);
+    color: var(--rose);
+  }
+
+  .bc-stretch-indicator {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--amber);
+    line-height: 1.1;
+  }
+
+  .bc-stretch-indicator.conflict {
+    color: var(--rose);
+    font-weight: 700;
+  }
+
+  .bc-stretch-indicator.match {
+    color: var(--cyan);
+    opacity: 0.75;
+  }
+
+  @keyframes stretchPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+    50% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.16); }
+  }
+
+  @keyframes shakeOnce {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-3px); }
+  }
+
+  .bc-rule-divider td {
+    border-top: 1px dashed var(--border-strong);
+    padding: 0;
+    height: 1px;
+  }
+
+  .bc-verdict {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .bc-mini-grid {
+    display: grid;
+    gap: 3px;
+    justify-content: start;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+
+  .bc-mini-cell {
+    width: 24px;
+    height: 22px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    background: rgba(52, 211, 153, 0.11);
+    color: #a7f3d0;
+  }
+
+  .bc-mini-cell.stretched {
+    border-style: dashed;
+    border-color: rgba(251, 191, 36, 0.55);
+    background: rgba(251, 191, 36, 0.11);
+    color: #fde68a;
+  }
+
+  /* ============ TAB 2: BATCHED MATMUL ============ */
+  .mm-stage {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 20px 16px;
+  }
+
+  .mm-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .mm-block-title {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mm-op {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--cyan);
+    padding: 0 2px;
+    user-select: none;
+  }
+
+  .mm-batch-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .mm-batch-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    transition: border-color 0.2s ease, opacity 0.2s ease;
+  }
+
+  .mm-batch-box.active-batch {
+    border-color: rgba(56, 189, 248, 0.55);
+  }
+
+  .mm-batch-box.dim-batch {
+    opacity: 0.72;
+  }
+
+  .mm-batch-label {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .mm-table {
+    border-collapse: separate;
+    border-spacing: 4px;
+  }
+
+  .mm-table th {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 1px 4px;
+  }
+
+  .mm-row {
+    cursor: pointer;
+    transition: opacity 0.18s ease;
+  }
+
+  .mm-row-lbl {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    padding-right: 4px;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .mm-cell {
+    width: 40px;
+    height: 32px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    transition: all 0.18s ease;
+  }
+
+  .mm-row:hover .mm-cell {
+    border-color: rgba(56, 189, 248, 0.65);
+    color: var(--text);
+  }
+
+  .mm-row.selected .mm-row-lbl {
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  .mm-row.selected .mm-cell {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: var(--cyan);
+    color: #e0f2fe;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+  }
+
+  .mm-row.out-selected .mm-cell {
+    background: rgba(52, 211, 153, 0.2);
+    border-color: var(--emerald);
+    color: #d1fae5;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.25);
+  }
+
+  .mm-row.out-selected .mm-cell.col-0 { border-color: var(--cyan); color: #e0f2fe; background: rgba(56, 189, 248, 0.22); }
+  .mm-row.out-selected .mm-cell.col-1 { border-color: var(--emerald); color: #d1fae5; background: rgba(52, 211, 153, 0.22); }
+  .mm-row.out-selected .mm-cell.col-2 { border-color: var(--amber); color: #fef3c7; background: rgba(251, 191, 36, 0.22); }
+
+  .mm-row.unvisited .mm-cell {
+    opacity: 0.4;
+  }
+
+  .mm-row.visited:not(.out-selected) .mm-cell {
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #a7f3d0;
+  }
+
+  .mm-w-card {
+    background: var(--card);
+    border: 1.5px solid rgba(251, 191, 36, 0.45);
+    border-radius: 10px;
+    padding: 12px;
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.08);
+  }
+
+  .mm-w-col-hdr {
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 2px 4px;
+    transition: background 0.15s ease;
+  }
+
+  .mm-w-col-hdr.c0 { color: var(--cyan); }
+  .mm-w-col-hdr.c1 { color: var(--emerald); }
+  .mm-w-col-hdr.c2 { color: var(--amber); }
+
+  .mm-w-cell.active-col-0 { background: rgba(56, 189, 248, 0.18); border-color: var(--cyan); color: #e0f2fe; }
+  .mm-w-cell.active-col-1 { background: rgba(52, 211, 153, 0.18); border-color: var(--emerald); color: #d1fae5; }
+  .mm-w-cell.active-col-2 { background: rgba(251, 191, 36, 0.18); border-color: var(--amber); color: #fef3c7; }
+  .mm-w-cell.dimmed { opacity: 0.32; }
+
+  .mm-dots-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .mm-dot-card {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 13px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .mm-dot-card:hover {
+    transform: translateY(-1px);
+  }
+
+  .mm-dot-card.c0 { border-top: 3px solid var(--cyan); }
+  .mm-dot-card.c1 { border-top: 3px solid var(--emerald); }
+  .mm-dot-card.c2 { border-top: 3px solid var(--amber); }
+  .mm-dot-card.focused {
+    background: rgba(30, 41, 59, 0.98);
+    box-shadow: 0 0 0 1px rgba(241, 245, 249, 0.25);
+  }
+
+  .mm-dot-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .mm-dot-eq {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.65;
+    word-break: break-word;
+  }
+
+  .mm-dot-sum {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 13.5px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* ============ TAB 3: AUTOGRAD & BACKPROP ============ */
+  .ag-sliders {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .slider-box {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+
+  .slider-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 7px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .slider-name {
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .slider-val {
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  .ag-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .checkbox-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--rose);
+    background: rgba(251, 113, 133, 0.1);
+    border: 1px solid rgba(251, 113, 133, 0.35);
+    padding: 7px 11px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .checkbox-pill input {
+    accent-color: var(--rose);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .ag-svg-wrap {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    overflow-x: auto;
+  }
+
+  .ag-svg-wrap svg {
+    display: block;
+    width: 100%;
+    min-width: 820px;
+    height: auto;
+  }
+
+  .ag-bottom-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .ag-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .metric-tile {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+  }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .metric-val {
+    font-family: var(--mono);
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .ag-verify-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .ag-verify-table th,
+  .ag-verify-table td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+
+  .ag-verify-table th:first-child,
+  .ag-verify-table td:first-child {
+    text-align: left;
+    color: var(--text-muted);
+  }
+
+  .ag-bug-banner {
+    margin-top: 10px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: var(--rose-soft);
+    border: 1px solid rgba(251, 113, 133, 0.5);
+    color: #ffe4e6;
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .ag-bug-banner.show {
+    display: flex;
+  }
+
+  /* SVG node animation helpers */
+  .node-rect {
+    transition: stroke 0.25s ease, fill 0.25s ease, filter 0.25s ease;
+  }
+
+  .edge-path {
+    transition: stroke 0.25s ease, stroke-width 0.25s ease;
+  }
+
+  /* ============ TAB 4: SOFTMAX & CROSS-ENTROPY ============ */
+  .sm-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+
+  .sm-token-row {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .sm-token-row.is-target {
+    border-color: rgba(52, 211, 153, 0.55);
+    background: rgba(52, 211, 153, 0.06);
+  }
+
+  .sm-token-row.is-target.bad-guess {
+    border-color: rgba(251, 113, 133, 0.65);
+    background: rgba(251, 113, 133, 0.07);
+  }
+
+  .sm-token-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .sm-radio-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .sm-radio-label input {
+    accent-color: var(--emerald);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .sm-token-nums {
+    display: flex;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .sm-token-nums strong {
+    color: var(--text);
+  }
+
+  .sm-controls-row {
+    display: grid;
+    grid-template-columns: 1fr 140px;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .sm-bar-track {
+    height: 14px;
+    background: var(--bg-deep);
+    border-radius: 999px;
+    border: 1px solid rgba(51, 65, 85, 0.8);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .sm-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--cyan);
+    transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease;
+  }
+
+  .sm-bar-fill.target-good { background: linear-gradient(90deg, #10b981, var(--emerald)); }
+  .sm-bar-fill.target-warn { background: linear-gradient(90deg, #d97706, var(--amber)); }
+  .sm-bar-fill.target-bad  { background: linear-gradient(90deg, #e11d48, var(--rose)); }
+
+  .sm-temp-card {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 13px 14px;
+    margin-bottom: 14px;
+  }
+
+  .sm-loss-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .sm-plot-wrap {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+  }
+
+  .sm-plot-wrap svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  @media (max-width: 1024px) {
+    .tensor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bc-stage { grid-template-columns: 1fr; }
+    .ag-sliders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ag-bottom-grid { grid-template-columns: 1fr; }
+    .sm-grid { grid-template-columns: 1fr; }
+    .mm-dots-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 680px) {
+    .tab-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tensor-grid { grid-template-columns: 1fr; }
+    .compare-grid { grid-template-columns: 1fr; }
+    .ag-sliders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ag-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sm-loss-summary { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="header">
+    <div class="brand">
+      <div class="brand-kicker">Milestone 0 · CS Student Companion to m0_foundations.py</div>
+      <h1>LLM Foundations: Interactive Visualizer</h1>
+      <p class="brand-sub">Explore tensor geometry, batched matmul, autograd chain rule, and softmax cross-entropy with zero black boxes.</p>
+    </div>
+    <div class="offline-pill" title="Zero external libraries, fonts, or CDNs">
+      <span class="offline-dot"></span>
+      <span>100% Offline Vanilla HTML/JS</span>
+    </div>
+  </header>
+
+  <nav class="tab-bar" role="tablist" aria-label="Milestone 0 Topics">
+    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="shapes">
+      <span class="tab-num">1</span>
+      <span>Shapes &amp; Broadcasting</span>
+    </button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="matmul">
+      <span class="tab-num">2</span>
+      <span>Batched Matmul (<span class="mono">@</span>)</span>
+    </button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="autograd">
+      <span class="tab-num">3</span>
+      <span>Autograd &amp; Backprop</span>
+    </button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="softmax">
+      <span class="tab-num">4</span>
+      <span>Softmax &amp; Cross-Entropy</span>
+    </button>
+  </nav>
+
+  <!-- ==================== TAB 1: SHAPES & BROADCASTING ==================== -->
+  <section id="tab-shapes" class="tab-panel active" role="tabpanel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Tensor Rank (<span class="mono">ndim</span>) vs Shape (<span class="mono">shape</span>)</h2>
+          <p class="card-desc">Every LLM tensor is just nested arrays of numbers. <span class="mono">ndim</span> is how many axes exist; <span class="mono">shape</span> is the size along each axis.</p>
+        </div>
+        <span class="badge cyan">Hover cells to inspect indices</span>
+      </div>
+
+      <div class="tensor-grid">
+        <!-- 0D Scalar -->
+        <div class="tensor-card">
+          <div class="tensor-card-head">
+            <div class="tensor-card-title">0D Scalar</div>
+            <div class="tensor-badges">
+              <span class="badge emerald">ndim=0</span>
+              <span class="badge">shape=()</span>
+              <span class="badge">1 elem</span>
+            </div>
+          </div>
+          <div class="tensor-stage">
+            <div class="t-cell t-scalar" data-info="scalar[] = 3.14 (single number, 0 axes)">3.14</div>
+          </div>
+          <div class="tensor-hover-readout" id="hover-0d">loss, learning rate, or single weight</div>
+          <p class="tensor-note">No axes to index — just a raw value wrapped in a tensor.</p>
+        </div>
+
+        <!-- 1D Vector -->
+        <div class="tensor-card">
+          <div class="tensor-card-head">
+            <div class="tensor-card-title">1D Vector</div>
+            <div class="tensor-badges">
+              <span class="badge cyan">ndim=1</span>
+              <span class="badge">shape=(3,)</span>
+              <span class="badge">3 elems</span>
+            </div>
+          </div>
+          <div class="tensor-stage">
+            <div class="t-vec">
+              <div class="t-cell" data-info="vector[0] = 1.0">1.0</div>
+              <div class="t-cell" data-info="vector[1] = 2.0">2.0</div>
+              <div class="t-cell" data-info="vector[2] = 3.0">3.0</div>
+            </div>
+          </div>
+          <div class="tensor-hover-readout" id="hover-1d">one token embedding or bias vector</div>
+          <p class="tensor-note">Trailing comma <span class="mono">(3,)</span> means a 1-tuple (one axis of length 3).</p>
+        </div>
+
+        <!-- 2D Matrix -->
+        <div class="tensor-card">
+          <div class="tensor-card-head">
+            <div class="tensor-card-title">2D Matrix</div>
+            <div class="tensor-badges">
+              <span class="badge amber">ndim=2</span>
+              <span class="badge">shape=(2, 3)</span>
+              <span class="badge">6 elems</span>
+            </div>
+          </div>
+          <div class="tensor-stage">
+            <div class="t-mat" id="mat-2d"></div>
+          </div>
+          <div class="tensor-hover-readout" id="hover-2d">weight matrix W or table of rows</div>
+          <p class="tensor-note">Axis 0 = rows (<span class="mono">2</span>), Axis 1 = columns (<span class="mono">3</span>).</p>
+        </div>
+
+        <!-- 3D LLM Tensor -->
+        <div class="tensor-card">
+          <div class="tensor-card-head">
+            <div class="tensor-card-title">3D LLM Tensor</div>
+            <div class="tensor-badges">
+              <span class="badge cyan">ndim=3</span>
+              <span class="badge">shape=(2, 4, 6)</span>
+              <span class="badge">48 elems</span>
+            </div>
+          </div>
+          <div class="tensor-stage">
+            <div class="t-cube-wrap" id="cube-3d">
+              <div class="t-slice back" id="slice-b1">
+                <div class="t-slice-label"><span>b=1 (back)</span><span>4×6</span></div>
+                <div class="t-slice-grid"></div>
+              </div>
+              <div class="t-slice front" id="slice-b0">
+                <div class="t-slice-label"><span>b=0 (front)</span><span>4×6</span></div>
+                <div class="t-slice-grid"></div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div class="tensor-hover-readout" id="hover-3d">(B=2, T=4, C=6)</div>
+            <button class="btn" id="btn-peek-batch" style="padding:3px 8px;font-size:11px;">Show b=1</button>
+          </div>
+          <p class="tensor-note"><span class="mono">B</span>=batch, <span class="mono">T</span>=tokens (time), <span class="mono">C</span>=channels (features).</p>
+        </div>
+      </div>
+
+      <div class="compare-grid">
+        <div class="compare-box ew">
+          <div class="compare-title">
+            <span>Elementwise (<span class="mono">x * 2</span>)</span>
+            <span class="badge cyan">Same shape / scalar</span>
+          </div>
+          <div class="compare-visual">
+            <span class="badge cyan">(2, 4, 6)</span>
+            <span>×</span>
+            <span class="badge emerald">2</span>
+            <span>→</span>
+            <span class="badge emerald">(2, 4, 6)</span>
+          </div>
+          <p class="card-desc" style="margin:0;">Every cell is multiplied directly by <span class="mono">2</span>. Same shape in, same shape out — no axis alignment puzzle.</p>
+        </div>
+        <div class="compare-box bc">
+          <div class="compare-title">
+            <span>Broadcasting (<span class="mono">x + bias</span>)</span>
+            <span class="badge amber">Right-aligned stretch</span>
+          </div>
+          <div class="compare-visual">
+            <span class="badge cyan">(2, 4, 6)</span>
+            <span>+</span>
+            <span class="badge amber">(1, 1, 6)</span>
+            <span>→</span>
+            <span class="badge emerald">(2, 4, 6)</span>
+          </div>
+          <p class="card-desc" style="margin:0;">Different shapes are aligned from the <strong>RIGHT</strong>. Missing or size-<span class="mono">1</span> dims virtually repeat across the axis with <em>zero</em> memory copy.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Interactive Broadcasting Simulator</h2>
+          <p class="card-desc">Rule: Align shapes from the <strong>right</strong>. Each axis pair is compatible iff the two sizes are <strong>equal</strong>, or <strong>one of them is 1</strong> (missing dims count as 1).</p>
+        </div>
+        <div class="btn-group" id="bc-presets">
+          <button class="btn active-pill" data-a="2,4,6" data-b="6" data-op="+">(2,4,6) + (6,)</button>
+          <button class="btn" data-a="2,4,6" data-b="1,4,1" data-op="*">(2,4,6) * (1,4,1)</button>
+          <button class="btn" data-a="4,1" data-b="1,6" data-op="+">(4,1) + (1,6)</button>
+          <button class="btn rose" data-a="2,4,6" data-b="2,4" data-op="+">(2,4,6) + (2,4)</button>
+        </div>
+      </div>
+
+      <div class="bc-controls">
+        <div class="bc-input-group">
+          <label for="bc-shape-a">Shape A</label>
+          <input id="bc-shape-a" type="text" value="2,4,6" placeholder="e.g. 2,4,6" />
+        </div>
+        <div class="bc-op-toggle" aria-label="Operator">
+          <button type="button" id="bc-op-plus" class="active">+</button>
+          <button type="button" id="bc-op-mul">*</button>
+        </div>
+        <div class="bc-input-group">
+          <label for="bc-shape-b">Shape B</label>
+          <input id="bc-shape-b" type="text" value="6" placeholder="e.g. 6" />
+        </div>
+        <button class="btn primary" id="bc-apply">Align &amp; Broadcast</button>
+        <span class="badge" id="bc-quick-status" style="margin-left:auto;"></span>
+      </div>
+
+      <div class="bc-stage">
+        <div class="bc-align-card" id="bc-align-view"></div>
+        <div class="bc-verdict" id="bc-verdict-view"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: BATCHED MATMUL ==================== -->
+  <section id="tab-matmul" class="tab-panel" role="tabpanel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Batched Matrix Multiplication: <span class="mono">(B=2, T=3, C_in=4) @ (C_in=4, C_out=3) → (B=2, T=3, C_out=3)</span></h2>
+          <p class="card-desc">Click any token row <span class="mono">(b, t)</span> in <span class="mono">X</span> or <span class="mono">Y</span>. Notice how every single token vector is multiplied by the <strong>exact same</strong> weight matrix <span class="mono">W</span> — tokens never talk to each other in <span class="mono">@ W</span>.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn primary" id="mm-play">▶ Play Sweep</button>
+          <button class="btn" id="mm-step">Step →</button>
+          <button class="btn" id="mm-randomize">Randomize ints</button>
+          <button class="btn" id="mm-reset">Reset</button>
+        </div>
+      </div>
+
+      <div class="mm-stage">
+        <!-- Input X -->
+        <div class="mm-block">
+          <div class="mm-block-title">Input <span class="badge cyan">X (2, 3, 4)</span></div>
+          <div class="mm-batch-stack" id="mm-input-x"></div>
+        </div>
+
+        <div class="mm-op">@</div>
+
+        <!-- Shared Weight Matrix W -->
+        <div class="mm-block">
+          <div class="mm-block-title">Shared Weights <span class="badge amber">W (4, 3)</span></div>
+          <div class="mm-w-card" id="mm-weight-w"></div>
+          <div style="font-size:11px;color:var(--text-muted);font-family:var(--mono);">Click column header to isolate</div>
+        </div>
+
+        <div class="mm-op">=</div>
+
+        <!-- Output Y -->
+        <div class="mm-block">
+          <div class="mm-block-title">Output <span class="badge emerald">Y (2, 3, 3)</span></div>
+          <div class="mm-batch-stack" id="mm-output-y"></div>
+        </div>
+      </div>
+
+      <div class="callout amber" style="margin-top:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <strong>Selected token: <span class="mono" id="mm-selected-badge">(b=0, t=0)</span></strong> —
+          <span class="mono" id="mm-eq-summary">X[0, 0] @ W == Y[0, 0]</span>
+          · Leading dims <span class="mono">(B=2, T=3)</span> act as a batch of 6 independent 4D vectors; only <span class="mono">C_in=4</span> contracts with <span class="mono">W</span>.
+        </div>
+        <span class="badge emerald" id="mm-sweep-progress">Token 1 / 6</span>
+      </div>
+
+      <div class="mm-dots-grid" id="mm-dots-breakdown"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: AUTOGRAD & BACKPROP ==================== -->
+  <section id="tab-autograd" class="tab-panel" role="tabpanel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Dynamic Computational Graph &amp; Chain Rule</h2>
+          <p class="card-desc">Graph for <span class="mono">y = w·x + b</span>, <span class="mono">err = y − target</span>, <span class="mono">loss = err²</span>. Default values match <span class="mono">demo_autograd()</span> in <span class="mono">m0_foundations.py</span>.</p>
+        </div>
+        <span class="badge cyan" id="ag-phase-badge">Ready — click Forward Pass</span>
+      </div>
+
+      <div class="ag-sliders">
+        <div class="slider-box">
+          <div class="slider-top"><span class="slider-name">x (input)</span><span class="slider-val" id="ag-val-x">3.00</span></div>
+          <input type="range" id="ag-in-x" min="-4" max="6" step="0.1" value="3" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span class="slider-name" style="color:var(--emerald)">w (param)</span><span class="slider-val" id="ag-val-w" style="color:var(--emerald)">2.00</span></div>
+          <input type="range" id="ag-in-w" min="-3" max="6" step="0.05" value="2" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span class="slider-name" style="color:var(--emerald)">b (param)</span><span class="slider-val" id="ag-val-b" style="color:var(--emerald)">1.00</span></div>
+          <input type="range" id="ag-in-b" min="-5" max="8" step="0.05" value="1" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span class="slider-name">target</span><span class="slider-val" id="ag-val-target">10.00</span></div>
+          <input type="range" id="ag-in-target" min="-4" max="18" step="0.5" value="10" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-top"><span class="slider-name" style="color:var(--amber)">lr</span><span class="slider-val" id="ag-val-lr" style="color:var(--amber)">0.020</span></div>
+          <input type="range" id="ag-in-lr" min="0.005" max="0.08" step="0.005" value="0.02" />
+        </div>
+      </div>
+
+      <div class="ag-toolbar">
+        <div class="btn-group">
+          <button class="btn primary" id="ag-btn-fwd">1. Forward Pass</button>
+          <button class="btn amber" id="ag-btn-bwd">2. Backward Pass (.backward())</button>
+          <button class="btn emerald" id="ag-btn-step">3. Optimizer Step</button>
+          <button class="btn" id="ag-btn-reset">Reset</button>
+        </div>
+        <label class="checkbox-pill" title="Skip optimizer.zero_grad() before backward(), mimicking the classic PyTorch bug">
+          <input type="checkbox" id="ag-forget-zero" />
+          <span>Forget <span class="mono">zero_grad()</span> (accumulate bug!)</span>
+        </label>
+      </div>
+
+      <div class="ag-svg-wrap">
+        <svg id="ag-graph" viewBox="0 0 980 330" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr-fwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+            </marker>
+            <marker id="arr-fwd-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arr-bwd-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+            </marker>
+            <filter id="glow-cyan" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <filter id="glow-amber" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+
+          <!-- Background lane hints -->
+          <text x="20" y="24" fill="#64748b" font-family="ui-monospace,monospace" font-size="11" font-weight="600">FORWARD PASS → values flow left-to-right</text>
+          <text x="960" y="24" text-anchor="end" fill="#fbbf24" font-family="ui-monospace,monospace" font-size="11" font-weight="600">← BACKWARD PASS: upstream × local derivative</text>
+
+          <!-- Edges (drawn under nodes) -->
+          <g id="ag-edges">
+            <!-- w -> mul -->
+            <path id="edge-w-mul" class="edge-path" d="M 142 74 L 222 108" stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#arr-fwd)" />
+            <!-- x -> mul -->
+            <path id="edge-x-mul" class="edge-path" d="M 142 154 L 222 124" stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#arr-fwd)" />
+            <!-- mul -> add -->
+            <path id="edge-mul-add" class="edge-path" d="M 340 116 L 418 150" stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#arr-fwd)" />
+            <!-- b -> add -->
+            <path id="edge-b-add" class="edge-path" d="M 142 238 L 418 172" stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#arr-fwd)" />
+            <!-- add -> sub -->
+            <path id="edge-add-sub" class="edge-path" d="M 536 160 L 606 184" stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#arr-fwd)" />
+            <!-- target -> sub -->
+            <path id="edge-target-sub" class="edge-path" d="M 536 270 L 606 206" stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#arr-fwd)" />
+            <!-- sub -> sq -->
+            <path id="edge-sub-sq" class="edge-path" d="M 724 195 L 792 195" stroke="#475569" stroke-width="2.2" fill="none" marker-end="url(#arr-fwd)" />
+          </g>
+
+          <!-- Local derivative labels on edges -->
+          <g id="ag-edge-labels" font-family="ui-monospace,monospace" font-size="10.5">
+            <g transform="translate(178,74)">
+              <rect x="-26" y="-11" width="52" height="19" rx="4" fill="#0b1120" stroke="#334155" />
+              <text id="lbl-w-mul" x="0" y="2" text-anchor="middle" fill="#94a3b8">∂/∂w = x</text>
+            </g>
+            <g transform="translate(178,154)">
+              <rect x="-26" y="-11" width="52" height="19" rx="4" fill="#0b1120" stroke="#334155" />
+              <text id="lbl-x-mul" x="0" y="2" text-anchor="middle" fill="#94a3b8">∂/∂x = w</text>
+            </g>
+            <g transform="translate(379,118)">
+              <rect x="-24" y="-11" width="48" height="19" rx="4" fill="#0b1120" stroke="#334155" />
+              <text id="lbl-mul-add" x="0" y="2" text-anchor="middle" fill="#94a3b8">×1</text>
+            </g>
+            <g transform="translate(275,222)">
+              <rect x="-32" y="-11" width="64" height="19" rx="4" fill="#0b1120" stroke="#334155" />
+              <text id="lbl-b-add" x="0" y="2" text-anchor="middle" fill="#94a3b8">∂/∂b = 1</text>
+            </g>
+            <g transform="translate(570,158)">
+              <rect x="-22" y="-11" width="44" height="19" rx="4" fill="#0b1120" stroke="#334155" />
+              <text id="lbl-add-sub" x="0" y="2" text-anchor="middle" fill="#94a3b8">×1</text>
+            </g>
+            <g transform="translate(576,258)">
+              <rect x="-22" y="-11" width="44" height="19" rx="4" fill="#0b1120" stroke="#334155" />
+              <text x="0" y="2" text-anchor="middle" fill="#64748b">×(-1)</text>
+            </g>
+            <g transform="translate(758,176)">
+              <rect x="-30" y="-11" width="60" height="19" rx="4" fill="#0b1120" stroke="#334155" />
+              <text id="lbl-sub-sq" x="0" y="2" text-anchor="middle" fill="#94a3b8">2·err</text>
+            </g>
+          </g>
+
+          <!-- Nodes -->
+          <!-- w -->
+          <g transform="translate(26,44)">
+            <rect id="node-w" class="node-rect" width="116" height="60" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="2" />
+            <text x="58" y="18" text-anchor="middle" fill="#34d399" font-family="ui-monospace,monospace" font-size="11" font-weight="700">w (requires_grad)</text>
+            <text id="nv-w" x="58" y="36" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="14" font-weight="700">2.00</text>
+            <text id="ng-w" x="58" y="52" text-anchor="middle" fill="#fbbf24" font-family="ui-monospace,monospace" font-size="10.5">grad: —</text>
+          </g>
+          <!-- x -->
+          <g transform="translate(26,124)">
+            <rect id="node-x" class="node-rect" width="116" height="60" rx="10" fill="#162033" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3" />
+            <text x="58" y="18" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11" font-weight="600">x (fixed input)</text>
+            <text id="nv-x" x="58" y="36" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="14" font-weight="700">3.00</text>
+            <text id="ng-x" x="58" y="52" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="10">dL/dx: —</text>
+          </g>
+          <!-- b -->
+          <g transform="translate(26,208)">
+            <rect id="node-b" class="node-rect" width="116" height="60" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="2" />
+            <text x="58" y="18" text-anchor="middle" fill="#34d399" font-family="ui-monospace,monospace" font-size="11" font-weight="700">b (requires_grad)</text>
+            <text id="nv-b" x="58" y="36" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="14" font-weight="700">1.00</text>
+            <text id="ng-b" x="58" y="52" text-anchor="middle" fill="#fbbf24" font-family="ui-monospace,monospace" font-size="10.5">grad: —</text>
+          </g>
+
+          <!-- mul: w*x -->
+          <g transform="translate(222,82)">
+            <rect id="node-mul" class="node-rect" width="118" height="68" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="59" y="19" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace,monospace" font-size="11" font-weight="700">prod = w * x</text>
+            <text id="nv-mul" x="59" y="40" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="15" font-weight="700">?</text>
+            <text id="ng-mul" x="59" y="58" text-anchor="middle" fill="#fbbf24" font-family="ui-monospace,monospace" font-size="10.5">grad: —</text>
+          </g>
+
+          <!-- add: y = prod + b -->
+          <g transform="translate(418,126)">
+            <rect id="node-add" class="node-rect" width="118" height="68" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="59" y="19" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace,monospace" font-size="11" font-weight="700">y = prod + b</text>
+            <text id="nv-add" x="59" y="40" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="15" font-weight="700">?</text>
+            <text id="ng-add" x="59" y="58" text-anchor="middle" fill="#fbbf24" font-family="ui-monospace,monospace" font-size="10.5">grad: —</text>
+          </g>
+
+          <!-- target -->
+          <g transform="translate(418,240)">
+            <rect id="node-target" class="node-rect" width="118" height="58" rx="10" fill="#162033" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3" />
+            <text x="59" y="19" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace,monospace" font-size="11" font-weight="600">target (label)</text>
+            <text id="nv-target" x="59" y="40" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="14" font-weight="700">10.00</text>
+          </g>
+
+          <!-- sub: err = y - target -->
+          <g transform="translate(606,161)">
+            <rect id="node-sub" class="node-rect" width="118" height="68" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="59" y="19" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace,monospace" font-size="11" font-weight="700">err = y - t</text>
+            <text id="nv-sub" x="59" y="40" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="15" font-weight="700">?</text>
+            <text id="ng-sub" x="59" y="58" text-anchor="middle" fill="#fbbf24" font-family="ui-monospace,monospace" font-size="10.5">grad: —</text>
+          </g>
+
+          <!-- sq: loss = err^2 -->
+          <g transform="translate(792,158)">
+            <rect id="node-sq" class="node-rect" width="144" height="74" rx="12" fill="#1e293b" stroke="#fb7185" stroke-width="2.2" />
+            <text x="72" y="20" text-anchor="middle" fill="#fb7185" font-family="ui-monospace,monospace" font-size="11.5" font-weight="700">loss = err²</text>
+            <text id="nv-sq" x="72" y="44" text-anchor="middle" fill="#f1f5f9" font-family="ui-monospace,monospace" font-size="17" font-weight="700">?</text>
+            <text id="ng-sq" x="72" y="63" text-anchor="middle" fill="#fbbf24" font-family="ui-monospace,monospace" font-size="10.5">dL/dL = 1.00</text>
+          </g>
+
+          <!-- Pulse layer -->
+          <g id="ag-pulse-layer"></g>
+
+          <!-- Bottom formula readout -->
+          <text id="ag-chain-note" x="26" y="314" fill="#cbd5e1" font-family="ui-monospace,monospace" font-size="11.5">Tip: Click "1. Forward Pass", then "2. Backward Pass (.backward())", then "3. Optimizer Step".</text>
+        </svg>
+      </div>
+
+      <div class="ag-bug-banner" id="ag-bug-banner">
+        <span>⚠</span>
+        <span id="ag-bug-text">Gradients accumulated without zero_grad()! Calling .backward() again ADDED to old .grad instead of replacing it.</span>
+      </div>
+
+      <div class="ag-bottom-grid">
+        <div class="card" style="background:var(--card-alt);box-shadow:none;">
+          <div class="ag-metrics">
+            <div class="metric-tile">
+              <div class="metric-label">Step</div>
+              <div class="metric-val" id="ag-m-step" style="color:var(--cyan)">0</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">Loss</div>
+              <div class="metric-val" id="ag-m-loss" style="color:var(--rose)">9.000</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">w.grad</div>
+              <div class="metric-val" id="ag-m-wg" style="color:var(--amber)">—</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">b.grad</div>
+              <div class="metric-val" id="ag-m-bg" style="color:var(--amber)">—</div>
+            </div>
+          </div>
+
+          <h3 style="margin:0 0 8px;font-size:13.5px;color:var(--text);">Sanity Check: Autograd vs Finite Differences (<span class="mono">ε = 1e-4</span>)</h3>
+          <table class="ag-verify-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Stored <span class="mono">.grad</span></th>
+                <th>True Chain Rule</th>
+                <th>Numeric Slope</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>w</td>
+                <td id="vt-w-grad" style="color:var(--amber)">—</td>
+                <td id="vt-w-true" style="color:var(--cyan)">-18.000</td>
+                <td id="vt-w-num" style="color:var(--emerald)">-18.000</td>
+              </tr>
+              <tr>
+                <td>b</td>
+                <td id="vt-b-grad" style="color:var(--amber)">—</td>
+                <td id="vt-b-true" style="color:var(--cyan)">-6.000</td>
+                <td id="vt-b-num" style="color:var(--emerald)">-6.000</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card" style="background:var(--card-alt);box-shadow:none;margin-top:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:13.5px;">Loss History Sparkline</h3>
+            <span class="badge" id="ag-hist-count">1 point</span>
+          </div>
+          <div style="background:var(--bg-deep);border:1px solid var(--border);border-radius:8px;padding:8px;">
+            <svg id="ag-sparkline" viewBox="0 0 380 148" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;"></svg>
+          </div>
+          <p class="card-desc" style="font-size:12px;margin-top:8px;">With <span class="mono">zero_grad()</span> ON, loss glides smoothly toward <span class="mono">0</span>. Turn ON the accumulate bug and repeat Backward + Step to watch gradients explode and overshoot!</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: SOFTMAX & CROSS-ENTROPY ==================== -->
+  <section id="tab-softmax" class="tab-panel" role="tabpanel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Softmax (<span class="mono">z / T</span>) &amp; Cross-Entropy ("Surprise")</h2>
+          <p class="card-desc">Adjust raw logits for the 4 next-token candidates, pick the true target token, and slide Temperature <span class="mono">T</span> to see how probability mass sharpens or flattens.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn emerald" id="sm-preset-good">Confident &amp; Right</button>
+          <button class="btn" id="sm-preset-uniform">Uniform (ln 4)</button>
+          <button class="btn rose" id="sm-preset-wrong">Confident &amp; Wrong!</button>
+        </div>
+      </div>
+
+      <div class="sm-grid">
+        <div>
+          <div class="sm-temp-card">
+            <div class="slider-top" style="margin-bottom:8px;">
+              <span class="slider-name">Temperature <span class="mono">T</span> (<span class="mono">softmax(logits / T)</span>)</span>
+              <span style="display:flex;align-items:center;gap:8px;">
+                <span class="slider-val" id="sm-temp-val" style="color:var(--amber)">1.00</span>
+                <span class="badge" id="sm-temp-note">Standard</span>
+              </span>
+            </div>
+            <input type="range" id="sm-temp" min="0.2" max="3.0" step="0.05" value="1.0" />
+            <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--text-muted);margin-top:5px;">
+              <span>0.2 (greedy / spiky)</span>
+              <span>1.0 (default)</span>
+              <span>3.0 (creative / flat)</span>
+            </div>
+          </div>
+
+          <div id="sm-tokens-list"></div>
+
+          <div class="sm-loss-summary">
+            <div class="metric-tile">
+              <div class="metric-label">Target <span class="mono">p_true</span></div>
+              <div class="metric-val" id="sm-p-true" style="color:var(--emerald)">0.556</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">Loss <span class="mono">-ln(p_true)</span></div>
+              <div class="metric-val" id="sm-loss-val" style="color:var(--cyan)">0.587</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">vs Uniform <span class="mono">ln(4)</span></div>
+              <div class="metric-val" id="sm-vs-uniform" style="font-size:14px;padding-top:4px;color:var(--emerald)">-0.80 nats</div>
+            </div>
+          </div>
+
+          <div class="callout" id="sm-formula-box" style="margin-top:12px;font-family:var(--mono);font-size:12px;"></div>
+        </div>
+
+        <div>
+          <div class="sm-plot-wrap">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:13.5px;">Cross-Entropy Curve: <span class="mono">L(p) = −ln(p)</span></strong>
+              <span class="badge" id="sm-zone-badge">Confident</span>
+            </div>
+            <svg id="sm-curve" viewBox="0 0 500 355" xmlns="http://www.w3.org/2000/svg"></svg>
+            <div class="legend-row">
+              <span class="legend-item"><span class="legend-dot" style="background:var(--emerald)"></span> Current <span class="mono">(p_true, loss)</span></span>
+              <span class="legend-item"><span class="legend-dot" style="background:var(--amber)"></span> Uniform guess <span class="mono">(0.25, 1.386)</span></span>
+              <span class="legend-item"><span class="legend-dot" style="background:var(--rose)"></span> Confident wrong → ∞</span>
+            </div>
+          </div>
+          <div class="callout amber" style="margin-top:12px;font-size:13px;">
+            <strong>Why cross-entropy drives LLM learning:</strong> Near <span class="mono">p = 1.0</span> the curve is flat (tiny penalty when already right). Near <span class="mono">p = 0.01</span> the curve shoots up like a cliff (<span class="mono">−ln(0.01) = 4.61</span>), sending a massive gradient signal when the model is confidently wrong!
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  }
+
+  /* ================== TABS ================== */
+  const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+  const tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
+  let onTabLeave = null;
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      if (onTabLeave) onTabLeave(target);
+      tabBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      tabPanels.forEach((p) => {
+        p.classList.toggle("active", p.id === `tab-${target}`);
+      });
+    });
+  });
+
+  /* ================== TAB 1: SHAPES & BROADCASTING ================== */
+  (function initTab1() {
+    // Wire 0D / 1D hover text
+    document.querySelectorAll("[data-info]").forEach((el) => {
+      el.addEventListener("mouseenter", () => {
+        const readout = el.closest(".tensor-card").querySelector(".tensor-hover-readout");
+        if (readout) readout.textContent = el.dataset.info;
+      });
+    });
+
+    // Build 2D matrix (2, 3)
+    const mat2d = document.getElementById("mat-2d");
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 3; c++) {
+        const cell = document.createElement("div");
+        cell.className = "t-cell";
+        cell.textContent = `${r},${c}`;
+        cell.addEventListener("mouseenter", () => {
+          document.getElementById("hover-2d").textContent = `matrix[${r}, ${c}]`;
+        });
+        mat2d.appendChild(cell);
+      }
+    }
+
+    // Build 3D slices (2, 4, 6)
+    [
+      { id: "slice-b0", b: 0 },
+      { id: "slice-b1", b: 1 },
+    ].forEach(({ id, b }) => {
+      const grid = document.querySelector(`#${id} .t-slice-grid`);
+      for (let t = 0; t < 4; t++) {
+        for (let c = 0; c < 6; c++) {
+          const cell = document.createElement("div");
+          cell.className = "t-cell";
+          cell.addEventListener("mouseenter", () => {
+            document.getElementById("hover-3d").textContent = `x[b=${b}, t=${t}, c=${c}]`;
+          });
+          grid.appendChild(cell);
+        }
+      }
+    });
+
+    const cubeWrap = document.getElementById("cube-3d");
+    const peekBtn = document.getElementById("btn-peek-batch");
+    peekBtn.addEventListener("click", () => {
+      const peeking = cubeWrap.classList.toggle("peek-back");
+      peekBtn.textContent = peeking ? "Show b=0" : "Show b=1";
+    });
+
+    // Broadcasting Simulator
+    const inputA = document.getElementById("bc-shape-a");
+    const inputB = document.getElementById("bc-shape-b");
+    const opPlus = document.getElementById("bc-op-plus");
+    const opMul = document.getElementById("bc-op-mul");
+    const alignView = document.getElementById("bc-align-view");
+    const verdictView = document.getElementById("bc-verdict-view");
+    const quickStatus = document.getElementById("bc-quick-status");
+    const presetBtns = Array.from(document.querySelectorAll("#bc-presets button"));
+    let currentOp = "+";
+
+    function parseShape(str) {
+      const clean = str.trim().replace(/^[(\[]|[)\]]$/g, "").trim();
+      if (clean === "") return [];
+      const parts = clean.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+      if (parts.length === 0) return [];
+      const nums = [];
+      for (const p of parts) {
+        if (!/^\d+$/.test(p)) return null;
+        const n = Number(p);
+        if (n < 1 || n > 9999) return null;
+        nums.push(n);
+      }
+      if (nums.length > 6) return null;
+      return nums;
+    }
+
+    function fmtShape(arr) {
+      if (arr.length === 0) return "()";
+      if (arr.length === 1) return `(${arr[0]},)`;
+      return `(${arr.join(", ")})`;
+    }
+
+    function renderBroadcast() {
+      const a = parseShape(inputA.value);
+      const b = parseShape(inputB.value);
+
+      if (!a || !b) {
+        alignView.innerHTML = `<div class="callout rose">Enter positive integers separated by commas (1–6 dims, e.g. <span class="mono">2,4,6</span>). Leave empty for scalar <span class="mono">()</span>.</div>`;
+        verdictView.innerHTML = `<span class="badge rose">Invalid input</span><p class="card-desc">Example: <span class="mono">2,4,6</span> and <span class="mono">6</span>.</p>`;
+        quickStatus.className = "badge rose";
+        quickStatus.textContent = "Invalid syntax";
+        return;
+      }
+
+      const maxLen = Math.max(a.length, b.length, 1);
+      const padA = Array(maxLen - a.length).fill(null).concat(a);
+      const padB = Array(maxLen - b.length).fill(null).concat(b);
+
+      const cols = [];
+      let errorAxis = -1;
+
+      for (let i = 0; i < maxLen; i++) {
+        const va = padA[i] === null ? 1 : padA[i];
+        const vb = padB[i] === null ? 1 : padB[i];
+        const aMissing = padA[i] === null;
+        const bMissing = padB[i] === null;
+        let state = "match";
+        let res = va;
+        if (va === vb) {
+          state = aMissing || bMissing ? "stretch" : "match";
+          res = va;
+        } else if (va === 1 || vb === 1) {
+          state = "stretch";
+          res = Math.max(va, vb);
+        } else {
+          state = "conflict";
+          res = null;
+          if (errorAxis === -1) errorAxis = i;
+        }
+        cols.push({
+          axisFromRight: -(maxLen - i),
+          rawA: padA[i],
+          rawB: padB[i],
+          va,
+          vb,
+          aMissing,
+          bMissing,
+          aStretches: !aMissing && va === 1 && vb > 1,
+          bStretches: !bMissing && vb === 1 && va > 1,
+          state,
+          res,
+        });
+      }
+
+      const ok = errorAxis === -1;
+      const resultShape = ok ? cols.map((c) => c.res) : null;
+      const totalElems = ok ? resultShape.reduce((acc, v) => acc * v, 1) : 0;
+
+      // Build right-aligned table
+      let html = `<table class="bc-table">`;
+      html += `<tr><td></td>`;
+      cols.forEach((c) => {
+        html += `<td class="bc-axis-hdr">axis ${c.axisFromRight}</td>`;
+      });
+      html += `</tr>`;
+
+      // Row A
+      html += `<tr><td class="bc-row-label">A ${fmtShape(a)}</td>`;
+      cols.forEach((c) => {
+        let cls = "bc-cell";
+        let sub = "keep";
+        if (c.state === "conflict") { cls += " conflict"; sub = "clash"; }
+        else if (c.aMissing) { cls += " padded"; sub = c.vb > 1 ? `pad→${c.vb}` : "pad 1"; }
+        else if (c.aStretches) { cls += " stretch"; sub = `1 → ${c.res}`; }
+        else { cls += " match"; sub = "equal"; }
+        html += `<td><div class="${cls}"><span>${c.va}</span><span class="sub">${sub}</span></div></td>`;
+      });
+      html += `</tr>`;
+
+      // Arrows row
+      html += `<tr><td class="bc-row-label" style="color:var(--cyan);font-size:15px;">${currentOp}</td>`;
+      cols.forEach((c) => {
+        if (c.state === "conflict") {
+          html += `<td><div class="bc-stretch-indicator conflict">✕ ${c.va} ≠ ${c.vb}</div></td>`;
+        } else if (c.aMissing || c.bMissing || c.aStretches || c.bStretches) {
+          html += `<td><div class="bc-stretch-indicator">⇣ stretch</div></td>`;
+        } else {
+          html += `<td><div class="bc-stretch-indicator match">│ ok</div></td>`;
+        }
+      });
+      html += `</tr>`;
+
+      // Row B
+      html += `<tr><td class="bc-row-label">B ${fmtShape(b)}</td>`;
+      cols.forEach((c) => {
+        let cls = "bc-cell";
+        let sub = "keep";
+        if (c.state === "conflict") { cls += " conflict"; sub = "clash"; }
+        else if (c.bMissing) { cls += " padded"; sub = c.va > 1 ? `pad→${c.va}` : "pad 1"; }
+        else if (c.bStretches) { cls += " stretch"; sub = `1 → ${c.res}`; }
+        else { cls += " match"; sub = "equal"; }
+        html += `<td><div class="${cls}"><span>${c.vb}</span><span class="sub">${sub}</span></div></td>`;
+      });
+      html += `</tr>`;
+
+      html += `<tr class="bc-rule-divider"><td colspan="${maxLen + 1}"></td></tr>`;
+
+      // Result row
+      html += `<tr><td class="bc-row-label" style="color:${ok ? "var(--emerald)" : "var(--rose)"};font-weight:700;">Result</td>`;
+      cols.forEach((c) => {
+        if (c.state === "conflict") {
+          html += `<td><div class="bc-cell result-err"><span>ERR</span><span class="sub">mismatch</span></div></td>`;
+        } else {
+          html += `<td><div class="bc-cell result-ok"><span>${c.res}</span><span class="sub">${c.state === "stretch" ? "broadcast" : "same"}</span></div></td>`;
+        }
+      });
+      html += `</tr></table>`;
+      html += `<div style="text-align:center;font-size:11.5px;color:var(--text-muted);margin-top:8px;">← Alignment proceeds from the rightmost dimension (<span class="mono">axis -1</span>) leftward</div>`;
+      alignView.innerHTML = html;
+
+      // Verdict card
+      if (ok) {
+        const stretchCount = cols.filter((c) => c.aMissing || c.bMissing || c.aStretches || c.bStretches).length;
+        quickStatus.className = "badge emerald";
+        quickStatus.textContent = `OK → ${fmtShape(resultShape)}`;
+        const stretchDesc = stretchCount === 0
+          ? "Exact shape match — pure elementwise operation."
+          : `${stretchCount} axis${stretchCount > 1 ? "es" : ""} stretched virtually (amber dashed) with zero extra memory allocated.`;
+
+        let previewHtml = "";
+        const is2dOuter = resultShape.length === 2 && resultShape[0] <= 6 && resultShape[1] <= 8;
+        const lastTwoOk = resultShape.length >= 2 && resultShape[resultShape.length - 1] <= 8 && resultShape[resultShape.length - 2] <= 6;
+        if (is2dOuter || lastTwoOk) {
+          const rows = resultShape[resultShape.length - 2];
+          const ncols = resultShape[resultShape.length - 1];
+          const anyStretched = cols[cols.length - 1].state === "stretch" || cols[cols.length - 2].state === "stretch";
+          previewHtml += `<div style="font-size:11.5px;color:var(--text-muted);font-family:var(--mono);margin-top:4px;">${resultShape.length > 2 ? `Slice preview (${rows}×${ncols} of each batch)` : `Output grid (${rows}×${ncols})`}</div>`;
+          previewHtml += `<div class="bc-mini-grid" style="grid-template-columns:repeat(${ncols}, 24px);">`;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < ncols; c++) {
+              previewHtml += `<div class="bc-mini-cell ${anyStretched ? "stretched" : ""}">${r},${c}</div>`;
+            }
+          }
+          previewHtml += `</div>`;
+        }
+
+        verdictView.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="badge emerald">✓ Compatible</span>
+            <span class="mono" style="font-size:12px;color:var(--text-muted);">${totalElems} elements</span>
+          </div>
+          <div class="mono" style="font-size:20px;font-weight:700;color:var(--emerald);">
+            ${fmtShape(a)} ${currentOp} ${fmtShape(b)} → ${fmtShape(resultShape)}
+          </div>
+          <p class="card-desc" style="margin:0;">${stretchDesc}</p>
+          ${previewHtml}
+        `;
+      } else {
+        const bad = cols[errorAxis];
+        quickStatus.className = "badge rose";
+        quickStatus.textContent = `ERROR at axis ${bad.axisFromRight}`;
+        const fixHint = a.length === b.length + 1 && cols.slice(0, b.length).every((c) => c.state !== "conflict")
+          ? `Did you mean to align <span class="mono">${fmtShape(b)}</span> to the left axes? Try <span class="mono">${fmtShape(b.concat([1]))}</span> so it right-aligns!`
+          : `Reshape one operand so axis <span class="mono">${bad.axisFromRight}</span> is either equal or <span class="mono">1</span>.`;
+        verdictView.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="badge rose">✕ RuntimeError</span>
+            <span class="mono" style="font-size:11.5px;color:var(--rose);">axis ${bad.axisFromRight}</span>
+          </div>
+          <div class="mono" style="font-size:16px;font-weight:700;color:var(--rose);">
+            Cannot broadcast ${fmtShape(a)} with ${fmtShape(b)}
+          </div>
+          <p class="card-desc" style="margin:0;">
+            At <strong>axis ${bad.axisFromRight}</strong> (counting from the right), operand A has size <span class="mono" style="color:var(--rose);font-weight:700;">${bad.va}</span> and operand B has size <span class="mono" style="color:var(--rose);font-weight:700;">${bad.vb}</span>. Neither is <span class="mono">1</span>, so PyTorch raises a size mismatch error.
+          </p>
+          <div class="callout rose" style="font-size:12.5px;"><strong>Fix tip:</strong> ${fixHint}</div>
+        `;
+      }
+    }
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        presetBtns.forEach((b) => b.classList.remove("active-pill"));
+        btn.classList.add("active-pill");
+        inputA.value = btn.dataset.a;
+        inputB.value = btn.dataset.b;
+        currentOp = btn.dataset.op;
+        opPlus.classList.toggle("active", currentOp === "+");
+        opMul.classList.toggle("active", currentOp === "*");
+        renderBroadcast();
+      });
+    });
+
+    opPlus.addEventListener("click", () => {
+      currentOp = "+";
+      opPlus.classList.add("active");
+      opMul.classList.remove("active");
+      renderBroadcast();
+    });
+
+    opMul.addEventListener("click", () => {
+      currentOp = "*";
+      opMul.classList.add("active");
+      opPlus.classList.remove("active");
+      renderBroadcast();
+    });
+
+    document.getElementById("bc-apply").addEventListener("click", renderBroadcast);
+    [inputA, inputB].forEach((el) => {
+      el.addEventListener("input", () => {
+        presetBtns.forEach((b) => b.classList.remove("active-pill"));
+        renderBroadcast();
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") renderBroadcast();
+      });
+    });
+
+    renderBroadcast();
+  })();
+
+  /* ================== TAB 2: BATCHED MATMUL ================== */
+  let stopMatmulSweep = () => {};
+
+  (function initTab2() {
+    const B = 2, T = 3, CIN = 4, COUT = 3;
+    const colColors = ["var(--cyan)", "var(--emerald)", "var(--amber)"];
+
+    const DEFAULT_X = [
+      [
+        [1, 2, -1, 0],
+        [0, -1, 3, 2],
+        [2, 1, 1, -2],
+      ],
+      [
+        [-1, 3, 0, 1],
+        [2, 0, -2, 1],
+        [1, -2, 2, 3],
+      ],
+    ];
+    const DEFAULT_W = [
+      [2, -1, 0],
+      [1, 2, -1],
+      [0, 1, 3],
+      [-1, 0, 2],
+    ];
+
+    let X = structuredClone(DEFAULT_X);
+    let W = structuredClone(DEFAULT_W);
+    let selB = 0;
+    let selT = 0;
+    let focusCol = null; // null = show all 3 columns
+    let visited = new Set(["0,0"]);
+    let sweepTimer = null;
+
+    const xWrap = document.getElementById("mm-input-x");
+    const wWrap = document.getElementById("mm-weight-w");
+    const yWrap = document.getElementById("mm-output-y");
+    const dotsWrap = document.getElementById("mm-dots-breakdown");
+    const playBtn = document.getElementById("mm-play");
+    const selBadge = document.getElementById("mm-selected-badge");
+    const eqSummary = document.getElementById("mm-eq-summary");
+    const sweepProgress = document.getElementById("mm-sweep-progress");
+
+    function computeY() {
+      const Y = [];
+      for (let b = 0; b < B; b++) {
+        const mat = [];
+        for (let t = 0; t < T; t++) {
+          const row = [];
+          for (let j = 0; j < COUT; j++) {
+            let sum = 0;
+            for (let k = 0; k < CIN; k++) sum += X[b][t][k] * W[k][j];
+            row.push(sum);
+          }
+          mat.push(row);
+        }
+        Y.push(mat);
+      }
+      return Y;
+    }
+
+    function selectToken(b, t) {
+      selB = b;
+      selT = t;
+      visited.add(`${b},${t}`);
+      render();
+    }
+
+    function render() {
+      const Y = computeY();
+      const idx = selB * T + selT;
+      selBadge.textContent = `(b=${selB}, t=${selT})`;
+      eqSummary.textContent = `X[${selB}, ${selT}] @ W = [${Y[selB][selT].join(", ")}]`;
+      sweepProgress.textContent = `Token ${idx + 1} / ${B * T}`;
+
+      // Render Input X
+      xWrap.innerHTML = "";
+      for (let b = 0; b < B; b++) {
+        const box = document.createElement("div");
+        box.className = `mm-batch-box ${b === selB ? "active-batch" : "dim-batch"}`;
+        box.innerHTML = `<div class="mm-batch-label"><span>batch b=${b}</span><span>(T=3, C_in=4)</span></div>`;
+        const tbl = document.createElement("table");
+        tbl.className = "mm-table";
+        tbl.innerHTML = `<thead><tr><th></th><th>c0</th><th>c1</th><th>c2</th><th>c3</th></tr></thead>`;
+        const tb = document.createElement("tbody");
+        for (let t = 0; t < T; t++) {
+          const tr = document.createElement("tr");
+          tr.className = `mm-row ${b === selB && t === selT ? "selected" : ""}`;
+          tr.innerHTML = `<td class="mm-row-lbl">t=${t}</td>` +
+            X[b][t].map((v) => `<td class="mm-cell">${v}</td>`).join("");
+          tr.addEventListener("click", () => {
+            stopSweep();
+            selectToken(b, t);
+          });
+          tb.appendChild(tr);
+        }
+        tbl.appendChild(tb);
+        box.appendChild(tbl);
+        xWrap.appendChild(box);
+      }
+
+      // Render Shared W
+      let wHtml = `<table class="mm-table"><thead><tr><th></th>`;
+      for (let j = 0; j < COUT; j++) {
+        wHtml += `<th><span class="mm-w-col-hdr c${j}" data-col="${j}">out ${j}</span></th>`;
+      }
+      wHtml += `</tr></thead><tbody>`;
+      for (let k = 0; k < CIN; k++) {
+        wHtml += `<tr><td class="mm-row-lbl">in ${k}</td>`;
+        for (let j = 0; j < COUT; j++) {
+          const activeCol = focusCol === null || focusCol === j;
+          const cls = activeCol ? `active-col-${j}` : "dimmed";
+          wHtml += `<td class="mm-cell mm-w-cell ${cls}">${W[k][j]}</td>`;
+        }
+        wHtml += `</tr>`;
+      }
+      wHtml += `</tbody></table>`;
+      wWrap.innerHTML = wHtml;
+      wWrap.querySelectorAll(".mm-w-col-hdr").forEach((hdr) => {
+        hdr.addEventListener("click", () => {
+          const col = Number(hdr.dataset.col);
+          focusCol = focusCol === col ? null : col;
+          render();
+        });
+      });
+
+      // Render Output Y
+      yWrap.innerHTML = "";
+      for (let b = 0; b < B; b++) {
+        const box = document.createElement("div");
+        box.className = `mm-batch-box ${b === selB ? "active-batch" : "dim-batch"}`;
+        box.innerHTML = `<div class="mm-batch-label"><span>batch b=${b}</span><span>(T=3, C_out=3)</span></div>`;
+        const tbl = document.createElement("table");
+        tbl.className = "mm-table";
+        tbl.innerHTML = `<thead><tr><th></th><th>o0</th><th>o1</th><th>o2</th></tr></thead>`;
+        const tb = document.createElement("tbody");
+        for (let t = 0; t < T; t++) {
+          const isSel = b === selB && t === selT;
+          const isVis = visited.has(`${b},${t}`);
+          const tr = document.createElement("tr");
+          tr.className = `mm-row ${isSel ? "out-selected" : (isVis ? "visited" : "unvisited")}`;
+          tr.innerHTML = `<td class="mm-row-lbl">t=${t}</td>` +
+            Y[b][t].map((v, j) => `<td class="mm-cell col-${j}">${v}</td>`).join("");
+          tr.addEventListener("click", () => {
+            stopSweep();
+            selectToken(b, t);
+          });
+          tb.appendChild(tr);
+        }
+        tbl.appendChild(tb);
+        box.appendChild(tbl);
+        yWrap.appendChild(box);
+      }
+
+      // Render 3 dot-product breakdown cards
+      const vec = X[selB][selT];
+      dotsWrap.innerHTML = "";
+      for (let j = 0; j < COUT; j++) {
+        const card = document.createElement("div");
+        const focused = focusCol === j;
+        card.className = `mm-dot-card c${j} ${focused ? "focused" : ""}`;
+        const terms = [];
+        const prods = [];
+        for (let k = 0; k < CIN; k++) {
+          const a = vec[k];
+          const w = W[k][j];
+          const p = a * w;
+          terms.push(`(<span style="color:var(--cyan)">${a}</span>·<span style="color:var(--amber)">${w}</span>)`);
+          prods.push(p >= 0 && k > 0 ? `+ ${p}` : p < 0 && k > 0 ? `− ${Math.abs(p)}` : `${p}`);
+        }
+        card.innerHTML = `
+          <div class="mm-dot-head" style="color:${colColors[j]}">
+            <span>Y[${selB}, ${selT}, ${j}]</span>
+            <span>X[${selB},${selT}] · W[:,${j}]</span>
+          </div>
+          <div class="mm-dot-eq">
+            ${terms.join(" + ")}<br/>
+            = ${prods.join(" ")}
+          </div>
+          <div class="mm-dot-sum" style="color:${colColors[j]}">
+            <span>Dot product</span>
+            <span>= ${Y[selB][selT][j]}</span>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          focusCol = focusCol === j ? null : j;
+          render();
+        });
+        dotsWrap.appendChild(card);
+      }
+    }
+
+    function stepOnce() {
+      const next = (selB * T + selT + 1) % (B * T);
+      if (next === 0) visited = new Set();
+      selectToken(Math.floor(next / T), next % T);
+    }
+
+    function stopSweep() {
+      if (sweepTimer !== null) {
+        clearInterval(sweepTimer);
+        sweepTimer = null;
+        playBtn.textContent = "▶ Play Sweep";
+        playBtn.classList.add("primary");
+        playBtn.classList.remove("amber");
+      }
+    }
+    stopMatmulSweep = stopSweep;
+
+    playBtn.addEventListener("click", () => {
+      if (sweepTimer !== null) {
+        stopSweep();
+      } else {
+        playBtn.textContent = "⏸ Pause Sweep";
+        playBtn.classList.remove("primary");
+        playBtn.classList.add("amber");
+        sweepTimer = setInterval(stepOnce, 1200);
+      }
+    });
+
+    document.getElementById("mm-step").addEventListener("click", () => {
+      stopSweep();
+      stepOnce();
+    });
+
+    document.getElementById("mm-randomize").addEventListener("click", () => {
+      stopSweep();
+      const randInt = () => Math.floor(Math.random() * 6) - 2; // -2..3
+      X = Array.from({ length: B }, () => Array.from({ length: T }, () => Array.from({ length: CIN }, randInt)));
+      W = Array.from({ length: CIN }, () => Array.from({ length: COUT }, randInt));
+      visited = new Set([`${selB},${selT}`]);
+      render();
+    });
+
+    document.getElementById("mm-reset").addEventListener("click", () => {
+      stopSweep();
+      X = structuredClone(DEFAULT_X);
+      W = structuredClone(DEFAULT_W);
+      selB = 0; selT = 0; focusCol = null;
+      visited = new Set(["0,0"]);
+      render();
+    });
+
+    render();
+  })();
+
+  /* ================== TAB 3: AUTOGRAD & BACKPROP ================== */
+  (function initTab3() {
+    const DEFAULTS = { x: 3.0, w: 2.0, b: 1.0, target: 10.0, lr: 0.02 };
+    let state = {
+      ...DEFAULTS,
+      step: 0,
+      hasFwd: false,
+      hasBwd: false,
+      wGrad: 0,
+      bGrad: 0,
+      xGrad: 0,
+      bwdCountSinceZero: 0,
+      lossHistory: [],
+      animTimers: [],
+    };
+
+    const inX = document.getElementById("ag-in-x");
+    const inW = document.getElementById("ag-in-w");
+    const inB = document.getElementById("ag-in-b");
+    const inTarget = document.getElementById("ag-in-target");
+    const inLr = document.getElementById("ag-in-lr");
+    const forgetZero = document.getElementById("ag-forget-zero");
+    const phaseBadge = document.getElementById("ag-phase-badge");
+    const pulseLayer = document.getElementById("ag-pulse-layer");
+    const bugBanner = document.getElementById("ag-bug-banner");
+    const bugText = document.getElementById("ag-bug-text");
+
+    function clearTimers() {
+      state.animTimers.forEach((id) => clearTimeout(id));
+      state.animTimers = [];
+      pulseLayer.innerHTML = "";
+    }
+
+    function computeValues(w = state.w, b = state.b, x = state.x, target = state.target) {
+      const prod = w * x;
+      const y = prod + b;
+      const err = y - target;
+      const loss = err * err;
+      const dL_derr = 2 * err;
+      const dL_dy = dL_derr;
+      const dL_dprod = dL_dy;
+      const dL_db = dL_dy;
+      const dL_dw = dL_dprod * x;
+      const dL_dx = dL_dprod * w;
+      return { prod, y, err, loss, dL_derr, dL_dy, dL_dprod, dL_db, dL_dw, dL_dx };
+    }
+
+    function fmt(v, d = 2) {
+      return Number.isFinite(v) ? v.toFixed(d) : "NaN";
+    }
+
+    function spawnPulse(edgeId, color, reverse = false, duration = 420) {
+      const path = document.getElementById(edgeId);
+      if (!path) return;
+      const len = path.getTotalLength();
+      const dot = svgEl("circle", {
+        r: 6,
+        fill: color,
+        stroke: "#0f172a",
+        "stroke-width": 1.5,
+        filter: color === "#38bdf8" ? "url(#glow-cyan)" : "url(#glow-amber)",
+      });
+      pulseLayer.appendChild(dot);
+
+      const start = performance.now();
+      function tick(now) {
+        const rawT = Math.min(1, (now - start) / duration);
+        const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+        const dist = reverse ? len * (1 - eased) : len * eased;
+        const pt = path.getPointAtLength(dist);
+        dot.setAttribute("cx", pt.x);
+        dot.setAttribute("cy", pt.y);
+        if (rawT < 1 && dot.parentNode) {
+          requestAnimationFrame(tick);
+        } else {
+          dot.remove();
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function resetEdgeStyles() {
+      document.querySelectorAll(".edge-path").forEach((p) => {
+        p.setAttribute("stroke", "#475569");
+        p.setAttribute("stroke-width", "2.2");
+        p.setAttribute("marker-end", "url(#arr-fwd)");
+      });
+    }
+
+    function highlightNode(id, color) {
+      const r = document.getElementById(id);
+      if (!r) return;
+      r.setAttribute("stroke", color);
+      r.setAttribute("stroke-width", "2.8");
+      const tid = setTimeout(() => {
+        r.setAttribute("stroke-width", id === "node-sq" ? "2.2" : "1.9");
+      }, 460);
+      state.animTimers.push(tid);
+    }
+
+    function renderSparkline() {
+      const svg = document.getElementById("ag-sparkline");
+      const hist = state.lossHistory;
+      document.getElementById("ag-hist-count").textContent = `${hist.length} point${hist.length === 1 ? "" : "s"}`;
+
+      const W = 380, H = 148;
+      const padL = 42, padR = 14, padT = 16, padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxLoss = Math.max(10, ...hist.map((p) => p.loss)) * 1.12;
+
+      const xAt = (i) => hist.length <= 1 ? padL + plotW * 0.1 : padL + (i / (hist.length - 1)) * plotW;
+      const yAt = (v) => padT + plotH - (Math.max(0, v) / maxLoss) * plotH;
+
+      svg.innerHTML = "";
+      // Horizontal grid lines
+      [0, 0.5, 1].forEach((frac) => {
+        const y = padT + plotH * (1 - frac);
+        const val = maxLoss * frac;
+        svg.appendChild(svgEl("line", {
+          x1: padL, x2: W - padR, y1: y, y2: y,
+          stroke: frac === 0 ? "#34d399" : "#1e293b",
+          "stroke-dasharray": frac === 0 ? "4 3" : "none",
+          "stroke-width": 1,
+        }));
+        const lbl = svgEl("text", {
+          x: padL - 6, y: y + 3.5, "text-anchor": "end",
+          fill: frac === 0 ? "#34d399" : "#64748b",
+          "font-family": "ui-monospace,monospace", "font-size": 10,
+        });
+        lbl.textContent = val >= 100 ? val.toFixed(0) : val.toFixed(1);
+        svg.appendChild(lbl);
+      });
+
+      if (hist.length > 1) {
+        let d = "";
+        let area = `M ${xAt(0)} ${yAt(0)} `;
+        hist.forEach((p, i) => {
+          const x = xAt(i), y = yAt(p.loss);
+          d += (i === 0 ? "M " : "L ") + `${x} ${y} `;
+          area += `L ${x} ${y} `;
+        });
+        area += `L ${xAt(hist.length - 1)} ${yAt(0)} Z`;
+        svg.appendChild(svgEl("path", { d: area, fill: "rgba(56, 189, 248, 0.14)" }));
+        svg.appendChild(svgEl("path", {
+          d, fill: "none",
+          stroke: state.bwdCountSinceZero > 1 ? "#fb7185" : "#38bdf8",
+          "stroke-width": 2.4, "stroke-linejoin": "round", "stroke-linecap": "round",
+        }));
+      }
+
+      hist.forEach((p, i) => {
+        const isLast = i === hist.length - 1;
+        svg.appendChild(svgEl("circle", {
+          cx: xAt(i), cy: yAt(p.loss),
+          r: isLast ? 4.8 : 3,
+          fill: p.bug ? "#fb7185" : (isLast ? "#34d399" : "#38bdf8"),
+          stroke: "#0b1120", "stroke-width": 1.2,
+        }));
+      });
+
+      const xLbl = svgEl("text", {
+        x: padL + plotW / 2, y: H - 5, "text-anchor": "middle",
+        fill: "#64748b", "font-family": "ui-monospace,monospace", "font-size": 10,
+      });
+      xLbl.textContent = `Optimizer steps (target loss = 0.0)`;
+      svg.appendChild(xLbl);
+    }
+
+    function renderStatic() {
+      const v = computeValues();
+      document.getElementById("ag-val-x").textContent = fmt(state.x);
+      document.getElementById("ag-val-w").textContent = fmt(state.w);
+      document.getElementById("ag-val-b").textContent = fmt(state.b);
+      document.getElementById("ag-val-target").textContent = fmt(state.target);
+      document.getElementById("ag-val-lr").textContent = fmt(state.lr, 3);
+
+      document.getElementById("nv-x").textContent = fmt(state.x);
+      document.getElementById("nv-w").textContent = fmt(state.w);
+      document.getElementById("nv-b").textContent = fmt(state.b);
+      document.getElementById("nv-target").textContent = fmt(state.target);
+
+      document.getElementById("lbl-w-mul").textContent = `×x (${fmt(state.x, 1)})`;
+      document.getElementById("lbl-x-mul").textContent = `×w (${fmt(state.w, 1)})`;
+      document.getElementById("lbl-sub-sq").textContent = state.hasFwd ? `2·err (${fmt(2 * v.err, 1)})` : "2·err";
+
+      document.getElementById("nv-mul").textContent = state.hasFwd ? fmt(v.prod) : "?";
+      document.getElementById("nv-add").textContent = state.hasFwd ? fmt(v.y) : "?";
+      document.getElementById("nv-sub").textContent = state.hasFwd ? fmt(v.err) : "?";
+      document.getElementById("nv-sq").textContent = state.hasFwd ? fmt(v.loss) : "?";
+
+      document.getElementById("ng-sub").textContent = state.hasBwd ? `grad: ${fmt(v.dL_derr)}` : "grad: —";
+      document.getElementById("ng-add").textContent = state.hasBwd ? `grad: ${fmt(v.dL_dy)}` : "grad: —";
+      document.getElementById("ng-mul").textContent = state.hasBwd ? `grad: ${fmt(v.dL_dprod)}` : "grad: —";
+      document.getElementById("ng-w").textContent = state.hasBwd ? `grad: ${fmt(state.wGrad)}` : "grad: —";
+      document.getElementById("ng-b").textContent = state.hasBwd ? `grad: ${fmt(state.bGrad)}` : "grad: —";
+      document.getElementById("ng-x").textContent = state.hasBwd ? `dL/dx: ${fmt(state.xGrad)}` : "dL/dx: —";
+
+      document.getElementById("ag-m-step").textContent = state.step;
+      document.getElementById("ag-m-loss").textContent = fmt(v.loss, 3);
+      document.getElementById("ag-m-wg").textContent = state.hasBwd ? fmt(state.wGrad, 2) : "—";
+      document.getElementById("ag-m-bg").textContent = state.hasBwd ? fmt(state.bGrad, 2) : "—";
+
+      // Finite difference verification
+      const eps = 1e-4;
+      const numDw = (computeValues(state.w + eps).loss - computeValues(state.w - eps).loss) / (2 * eps);
+      const numDb = (computeValues(state.w, state.b + eps).loss - computeValues(state.w, state.b - eps).loss) / (2 * eps);
+      document.getElementById("vt-w-true").textContent = fmt(v.dL_dw, 3);
+      document.getElementById("vt-w-num").textContent = fmt(numDw, 3);
+      document.getElementById("vt-b-true").textContent = fmt(v.dL_db, 3);
+      document.getElementById("vt-b-num").textContent = fmt(numDb, 3);
+      document.getElementById("vt-w-grad").textContent = state.hasBwd ? fmt(state.wGrad, 3) : "—";
+      document.getElementById("vt-b-grad").textContent = state.hasBwd ? fmt(state.bGrad, 3) : "—";
+      document.getElementById("vt-w-grad").style.color = state.bwdCountSinceZero > 1 ? "var(--rose)" : "var(--amber)";
+      document.getElementById("vt-b-grad").style.color = state.bwdCountSinceZero > 1 ? "var(--rose)" : "var(--amber)";
+
+      if (state.bwdCountSinceZero > 1) {
+        bugBanner.classList.add("show");
+        bugText.innerHTML = `Accumulate bug! <span class="mono">.backward()</span> ran <strong>${state.bwdCountSinceZero}×</strong> without <span class="mono">zero_grad()</span>. <span class="mono">w.grad=${fmt(state.wGrad, 2)}</span> (true: ${fmt(v.dL_dw, 2)}).`;
+      } else {
+        bugBanner.classList.remove("show");
+      }
+
+      if (state.lossHistory.length === 0) {
+        state.lossHistory.push({ step: 0, loss: v.loss, bug: false });
+      }
+      renderSparkline();
+    }
+
+    function runForward() {
+      clearTimers();
+      resetEdgeStyles();
+      state.hasFwd = true;
+      phaseBadge.className = "badge cyan";
+      phaseBadge.textContent = "1. Forward pass running…";
+
+      const v = computeValues();
+      document.getElementById("ag-chain-note").textContent =
+        `Forward: prod = ${fmt(state.w)}×${fmt(state.x)} = ${fmt(v.prod)}  →  y = ${fmt(v.y)}  →  err = ${fmt(v.err)}  →  loss = ${fmt(v.loss)}`;
+
+      // Stage 1: w, x -> mul
+      ["edge-w-mul", "edge-x-mul"].forEach((id) => {
+        const p = document.getElementById(id);
+        p.setAttribute("stroke", "#38bdf8");
+        p.setAttribute("marker-end", "url(#arr-fwd-active)");
+        spawnPulse(id, "#38bdf8", false, 380);
+      });
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("nv-mul").textContent = fmt(v.prod);
+        highlightNode("node-mul", "#38bdf8");
+        ["edge-mul-add", "edge-b-add"].forEach((id) => {
+          const p = document.getElementById(id);
+          p.setAttribute("stroke", "#38bdf8");
+          p.setAttribute("marker-end", "url(#arr-fwd-active)");
+          spawnPulse(id, "#38bdf8", false, 380);
+        });
+      }, 360));
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("nv-add").textContent = fmt(v.y);
+        highlightNode("node-add", "#38bdf8");
+        ["edge-add-sub", "edge-target-sub"].forEach((id) => {
+          const p = document.getElementById(id);
+          p.setAttribute("stroke", "#38bdf8");
+          p.setAttribute("marker-end", "url(#arr-fwd-active)");
+          spawnPulse(id, "#38bdf8", false, 380);
+        });
+      }, 740));
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("nv-sub").textContent = fmt(v.err);
+        document.getElementById("lbl-sub-sq").textContent = `2·err (${fmt(2 * v.err, 1)})`;
+        highlightNode("node-sub", "#38bdf8");
+        const p = document.getElementById("edge-sub-sq");
+        p.setAttribute("stroke", "#38bdf8");
+        p.setAttribute("marker-end", "url(#arr-fwd-active)");
+        spawnPulse("edge-sub-sq", "#38bdf8", false, 380);
+      }, 1120));
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("nv-sq").textContent = fmt(v.loss);
+        highlightNode("node-sq", "#fb7185");
+        phaseBadge.textContent = "Forward complete — ready for .backward()";
+        renderStatic();
+      }, 1500));
+    }
+
+    function runBackward() {
+      clearTimers();
+      resetEdgeStyles();
+      if (!state.hasFwd) state.hasFwd = true;
+      const v = computeValues();
+
+      if (forgetZero.checked && state.hasBwd) {
+        state.wGrad += v.dL_dw;
+        state.bGrad += v.dL_db;
+        state.xGrad += v.dL_dx;
+        state.bwdCountSinceZero += 1;
+      } else {
+        state.wGrad = v.dL_dw;
+        state.bGrad = v.dL_db;
+        state.xGrad = v.dL_dx;
+        state.bwdCountSinceZero = 1;
+      }
+      state.hasBwd = true;
+
+      phaseBadge.className = state.bwdCountSinceZero > 1 ? "badge rose" : "badge amber";
+      phaseBadge.textContent = state.bwdCountSinceZero > 1
+        ? `2. Backward ACCUMULATED (×${state.bwdCountSinceZero})!`
+        : "2. Backward pass (.backward()) running…";
+
+      document.getElementById("ag-chain-note").textContent =
+        `Chain rule: dL/dw = 1 × (2·${fmt(v.err)}) × 1 × 1 × ${fmt(state.x)} = ${fmt(v.dL_dw)}   |   stored w.grad = ${fmt(state.wGrad)}   |   b.grad = ${fmt(state.bGrad)}`;
+
+      // Render current forward values first so graph is populated
+      document.getElementById("nv-mul").textContent = fmt(v.prod);
+      document.getElementById("nv-add").textContent = fmt(v.y);
+      document.getElementById("nv-sub").textContent = fmt(v.err);
+      document.getElementById("nv-sq").textContent = fmt(v.loss);
+
+      // Right to left pulses
+      const pSq = document.getElementById("edge-sub-sq");
+      pSq.setAttribute("stroke", "#fbbf24");
+      spawnPulse("edge-sub-sq", "#fbbf24", true, 380);
+
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("ng-sub").textContent = `grad: ${fmt(v.dL_derr)}`;
+        highlightNode("node-sub", "#fbbf24");
+        document.getElementById("edge-add-sub").setAttribute("stroke", "#fbbf24");
+        spawnPulse("edge-add-sub", "#fbbf24", true, 380);
+      }, 360));
+
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("ng-add").textContent = `grad: ${fmt(v.dL_dy)}`;
+        highlightNode("node-add", "#fbbf24");
+        ["edge-mul-add", "edge-b-add"].forEach((id) => {
+          document.getElementById(id).setAttribute("stroke", "#fbbf24");
+          spawnPulse(id, "#fbbf24", true, 380);
+        });
+      }, 740));
+
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("ng-mul").textContent = `grad: ${fmt(v.dL_dprod)}`;
+        document.getElementById("ng-b").textContent = `grad: ${fmt(state.bGrad)}`;
+        highlightNode("node-mul", "#fbbf24");
+        highlightNode("node-b", state.bwdCountSinceZero > 1 ? "#fb7185" : "#fbbf24");
+        ["edge-w-mul", "edge-x-mul"].forEach((id) => {
+          document.getElementById(id).setAttribute("stroke", "#fbbf24");
+          spawnPulse(id, "#fbbf24", true, 380);
+        });
+      }, 1120));
+
+      state.animTimers.push(setTimeout(() => {
+        document.getElementById("ng-w").textContent = `grad: ${fmt(state.wGrad)}`;
+        document.getElementById("ng-x").textContent = `dL/dx: ${fmt(state.xGrad)}`;
+        highlightNode("node-w", state.bwdCountSinceZero > 1 ? "#fb7185" : "#fbbf24");
+        renderStatic();
+      }, 1500));
+    }
+
+    function runStep() {
+      clearTimers();
+      if (!state.hasBwd) {
+        // Compute a quick forward+backward if user jumps straight to Step
+        const v0 = computeValues();
+        state.wGrad = v0.dL_dw;
+        state.bGrad = v0.dL_db;
+        state.xGrad = v0.dL_dx;
+        state.hasFwd = true;
+        state.hasBwd = true;
+        state.bwdCountSinceZero = 1;
+      }
+
+      const prevW = state.w;
+      const prevB = state.b;
+      state.w = prevW - state.lr * state.wGrad;
+      state.b = prevB - state.lr * state.bGrad;
+      // Keep slider UI reflecting updated values (clamped visually)
+      inW.value = Math.max(-3, Math.min(6, state.w));
+      inB.value = Math.max(-5, Math.min(8, state.b));
+
+      state.step += 1;
+      state.hasFwd = true;
+      const vNew = computeValues();
+      const bug = state.bwdCountSinceZero > 1;
+      state.lossHistory.push({ step: state.step, loss: vNew.loss, bug });
+      if (state.lossHistory.length > 35) state.lossHistory.shift();
+
+      phaseBadge.className = bug ? "badge rose" : "badge emerald";
+      phaseBadge.textContent = bug
+        ? `Step ${state.step}: Overshot with stale grad!`
+        : `Step ${state.step}: loss → ${fmt(vNew.loss, 3)}`;
+
+      document.getElementById("ag-chain-note").textContent =
+        `Update: w = ${fmt(prevW)} − ${fmt(state.lr, 3)}·(${fmt(state.wGrad)}) = ${fmt(state.w)}   |   b = ${fmt(prevB)} − ${fmt(state.lr, 3)}·(${fmt(state.bGrad)}) = ${fmt(state.b)}`;
+
+      highlightNode("node-w", "#34d399");
+      highlightNode("node-b", "#34d399");
+
+      // If zero_grad() is NOT forgotten, clear accumulated counter so next backward is fresh
+      if (!forgetZero.checked) {
+        state.bwdCountSinceZero = 0;
+      }
+      renderStatic();
+    }
+
+    function syncSliderChange() {
+      clearTimers();
+      state.x = Number(inX.value);
+      state.w = Number(inW.value);
+      state.b = Number(inB.value);
+      state.target = Number(inTarget.value);
+      state.lr = Number(inLr.value);
+      // Re-sync initial loss point when dragging sliders before stepping
+      if (state.step === 0) {
+        state.lossHistory = [{ step: 0, loss: computeValues().loss, bug: false }];
+      }
+      if (!forgetZero.checked) state.bwdCountSinceZero = 0;
+      renderStatic();
+    }
+
+    [inX, inW, inB, inTarget, inLr].forEach((s) => s.addEventListener("input", syncSliderChange));
+
+    document.getElementById("ag-btn-fwd").addEventListener("click", runForward);
+    document.getElementById("ag-btn-bwd").addEventListener("click", runBackward);
+    document.getElementById("ag-btn-step").addEventListener("click", runStep);
+    document.getElementById("ag-btn-reset").addEventListener("click", () => {
+      clearTimers();
+      resetEdgeStyles();
+      state = {
+        ...DEFAULTS,
+        step: 0,
+        hasFwd: false,
+        hasBwd: false,
+        wGrad: 0,
+        bGrad: 0,
+        xGrad: 0,
+        bwdCountSinceZero: 0,
+        lossHistory: [],
+        animTimers: [],
+      };
+      inX.value = DEFAULTS.x;
+      inW.value = DEFAULTS.w;
+      inB.value = DEFAULTS.b;
+      inTarget.value = DEFAULTS.target;
+      inLr.value = DEFAULTS.lr;
+      forgetZero.checked = false;
+      phaseBadge.className = "badge cyan";
+      phaseBadge.textContent = "Ready — click Forward Pass";
+      document.getElementById("ag-chain-note").textContent =
+        `Tip: Click "1. Forward Pass", then "2. Backward Pass (.backward())", then "3. Optimizer Step".`;
+      renderStatic();
+    });
+
+    renderStatic();
+  })();
+
+  /* ================== TAB 4: SOFTMAX & CROSS-ENTROPY ================== */
+  (function initTab4() {
+    const TOKENS = ["cat", "dog", "sun", "run"];
+    let logits = [2.0, 1.0, 0.1, -0.5];
+    let targetIdx = 0;
+    let temp = 1.0;
+
+    const listWrap = document.getElementById("sm-tokens-list");
+    const tempInput = document.getElementById("sm-temp");
+    const tempVal = document.getElementById("sm-temp-val");
+    const tempNote = document.getElementById("sm-temp-note");
+    const curveSvg = document.getElementById("sm-curve");
+    const pTrueEl = document.getElementById("sm-p-true");
+    const lossValEl = document.getElementById("sm-loss-val");
+    const vsUniformEl = document.getElementById("sm-vs-uniform");
+    const zoneBadge = document.getElementById("sm-zone-badge");
+    const formulaBox = document.getElementById("sm-formula-box");
+
+    // Build static token rows once so slider dragging stays silky smooth
+    const rowRefs = TOKENS.map((tok, i) => {
+      const row = document.createElement("div");
+      row.className = "sm-token-row";
+      row.innerHTML = `
+        <div class="sm-token-top">
+          <label class="sm-radio-label">
+            <input type="radio" name="sm-target" value="${i}" ${i === targetIdx ? "checked" : ""} />
+            <span>"${tok}"</span>
+            <span class="badge emerald sm-target-tag" style="display:none;font-size:10px;padding:1px 6px;">TARGET</span>
+          </label>
+          <div class="sm-token-nums">
+            <span>z=<strong class="sm-z">0.0</strong></span>
+            <span>z/T=<strong class="sm-zt">0.0</strong></span>
+            <span>p=<strong class="sm-p" style="color:var(--cyan)">0.0%</strong></span>
+          </div>
+        </div>
+        <div class="sm-controls-row">
+          <input type="range" class="sm-logit-slider" min="-5" max="5" step="0.1" value="${logits[i]}" />
+          <div class="sm-bar-track"><div class="sm-bar-fill"></div></div>
+        </div>
+      `;
+      const radio = row.querySelector("input[type=radio]");
+      const slider = row.querySelector(".sm-logit-slider");
+      radio.addEventListener("change", () => {
+        targetIdx = i;
+        update();
+      });
+      slider.addEventListener("input", () => {
+        logits[i] = Number(slider.value);
+        update();
+      });
+      listWrap.appendChild(row);
+      return {
+        row,
+        radio,
+        slider,
+        tag: row.querySelector(".sm-target-tag"),
+        z: row.querySelector(".sm-z"),
+        zt: row.querySelector(".sm-zt"),
+        p: row.querySelector(".sm-p"),
+        fill: row.querySelector(".sm-bar-fill"),
+      };
+    });
+
+    // Build static SVG axes & -log(p) curve once
+    const W = 500, H = 355;
+    const padL = 50, padR = 22, padT = 24, padB = 42;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const Y_MAX = 5.0;
+    const xMap = (p) => padL + p * plotW;
+    const yMap = (l) => padT + plotH - (Math.min(Y_MAX, Math.max(0, l)) / Y_MAX) * plotH;
+
+    curveSvg.innerHTML = "";
+    const defs = svgEl("defs");
+    const grad = svgEl("linearGradient", { id: "ce-grad", x1: "0%", y1: "0%", x2: "100%", y2: "0%" });
+    grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": "#fb7185" }));
+    grad.appendChild(svgEl("stop", { offset: "28%", "stop-color": "#fbbf24" }));
+    grad.appendChild(svgEl("stop", { offset: "70%", "stop-color": "#34d399" }));
+    grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": "#34d399" }));
+    defs.appendChild(grad);
+    curveSvg.appendChild(defs);
+
+    // Subtle zone shading
+    curveSvg.appendChild(svgEl("rect", {
+      x: xMap(0), y: padT, width: xMap(0.25) - xMap(0), height: plotH,
+      fill: "rgba(251, 113, 133, 0.06)",
+    }));
+    curveSvg.appendChild(svgEl("rect", {
+      x: xMap(0.25), y: padT, width: xMap(0.6) - xMap(0.25), height: plotH,
+      fill: "rgba(251, 191, 36, 0.04)",
+    }));
+    curveSvg.appendChild(svgEl("rect", {
+      x: xMap(0.6), y: padT, width: xMap(1) - xMap(0.6), height: plotH,
+      fill: "rgba(52, 211, 153, 0.05)",
+    }));
+
+    // Grid lines
+    [0, 1, 2, 3, 4, 5].forEach((lv) => {
+      curveSvg.appendChild(svgEl("line", {
+        x1: padL, x2: W - padR, y1: yMap(lv), y2: yMap(lv),
+        stroke: lv === 0 ? "#475569" : "#1e293b", "stroke-width": 1,
+      }));
+      const t = svgEl("text", {
+        x: padL - 8, y: yMap(lv) + 4, "text-anchor": "end",
+        fill: "#94a3b8", "font-family": "ui-monospace,monospace", "font-size": 11,
+      });
+      t.textContent = lv.toFixed(0);
+      curveSvg.appendChild(t);
+    });
+    [0, 0.25, 0.5, 0.75, 1.0].forEach((pv) => {
+      curveSvg.appendChild(svgEl("line", {
+        x1: xMap(pv), x2: xMap(pv), y1: padT, y2: padT + plotH,
+        stroke: pv === 0 ? "#475569" : "#1e293b", "stroke-width": 1,
+      }));
+      const t = svgEl("text", {
+        x: xMap(pv), y: padT + plotH + 18, "text-anchor": "middle",
+        fill: pv === 0.25 ? "#fbbf24" : "#94a3b8",
+        "font-family": "ui-monospace,monospace", "font-size": 11,
+      });
+      t.textContent = pv.toFixed(2);
+      curveSvg.appendChild(t);
+    });
+
+    // Axis titles
+    const xTitle = svgEl("text", {
+      x: padL + plotW / 2, y: H - 8, "text-anchor": "middle",
+      fill: "#cbd5e1", "font-family": "ui-monospace,monospace", "font-size": 11.5,
+    });
+    xTitle.textContent = "Probability assigned to TRUE target token (p_true)";
+    curveSvg.appendChild(xTitle);
+
+    const yTitle = svgEl("text", {
+      x: 15, y: padT + plotH / 2, "text-anchor": "middle",
+      fill: "#cbd5e1", "font-family": "ui-monospace,monospace", "font-size": 11.5,
+      transform: `rotate(-90 15 ${padT + plotH / 2})`,
+    });
+    yTitle.textContent = "Loss = −ln(p_true)";
+    curveSvg.appendChild(yTitle);
+
+    // Zone labels
+    const z1 = svgEl("text", { x: xMap(0.125), y: padT + 14, "text-anchor": "middle", fill: "#fb7185", "font-size": 9.5, "font-family": "ui-monospace,monospace", opacity: 0.85 });
+    z1.textContent = "severe loss";
+    const z2 = svgEl("text", { x: xMap(0.8), y: padT + 14, "text-anchor": "middle", fill: "#34d399", "font-size": 9.5, "font-family": "ui-monospace,monospace", opacity: 0.85 });
+    z2.textContent = "low surprise";
+    curveSvg.appendChild(z1);
+    curveSvg.appendChild(z2);
+
+    // Curve path
+    let pathD = "";
+    const steps = 160;
+    for (let s = 1; s <= steps; s++) {
+      const p = s / steps;
+      const l = -Math.log(p);
+      if (l <= Y_MAX + 0.05) {
+        pathD += (pathD === "" ? "M " : "L ") + `${xMap(p).toFixed(1)} ${yMap(l).toFixed(1)} `;
+      }
+    }
+    curveSvg.appendChild(svgEl("path", {
+      d: pathD, fill: "none", stroke: "url(#ce-grad)", "stroke-width": 3, "stroke-linecap": "round",
+    }));
+
+    // Uniform reference marker at p=0.25, L=ln(4)
+    const uniL = Math.log(4);
+    curveSvg.appendChild(svgEl("line", {
+      x1: xMap(0.25), x2: xMap(0.25), y1: yMap(0), y2: yMap(uniL),
+      stroke: "#fbbf24", "stroke-dasharray": "4 3", "stroke-width": 1.2, opacity: 0.75,
+    }));
+    curveSvg.appendChild(svgEl("line", {
+      x1: xMap(0), x2: xMap(0.25), y1: yMap(uniL), y2: yMap(uniL),
+      stroke: "#fbbf24", "stroke-dasharray": "4 3", "stroke-width": 1.2, opacity: 0.75,
+    }));
+    curveSvg.appendChild(svgEl("circle", {
+      cx: xMap(0.25), cy: yMap(uniL), r: 5.5,
+      fill: "#0b1120", stroke: "#fbbf24", "stroke-width": 2.2,
+    }));
+    const uniLbl = svgEl("text", {
+      x: xMap(0.25) + 10, y: yMap(uniL) - 8,
+      fill: "#fbbf24", "font-family": "ui-monospace,monospace", "font-size": 10.5, "font-weight": 700,
+    });
+    uniLbl.textContent = "Uniform: (0.25, ln 4 = 1.386)";
+    curveSvg.appendChild(uniLbl);
+
+    // Dynamic marker elements
+    const dynDropX = svgEl("line", { stroke: "#34d399", "stroke-dasharray": "4 3", "stroke-width": 1.4 });
+    const dynDropY = svgEl("line", { stroke: "#34d399", "stroke-dasharray": "4 3", "stroke-width": 1.4 });
+    const dynHalo = svgEl("circle", { r: 12, fill: "rgba(52, 211, 153, 0.2)" });
+    const dynDot = svgEl("circle", { r: 6.5, fill: "#34d399", stroke: "#0b1120", "stroke-width": 2 });
+    const dynLabelBg = svgEl("rect", { rx: 5, fill: "#0b1120", stroke: "#34d399", "stroke-width": 1.2 });
+    const dynLabel = svgEl("text", { "font-family": "ui-monospace,monospace", "font-size": 11, "font-weight": 700, fill: "#f1f5f9" });
+
+    [dynDropX, dynDropY, dynHalo, dynDot, dynLabelBg, dynLabel].forEach((el) => curveSvg.appendChild(el));
+
+    function update() {
+      tempVal.textContent = temp.toFixed(2);
+      if (temp < 0.6) { tempNote.textContent = "Very sharp"; tempNote.className = "badge rose"; }
+      else if (temp > 1.6) { tempNote.textContent = "Flattened"; tempNote.className = "badge amber"; }
+      else { tempNote.textContent = "Balanced"; tempNote.className = "badge cyan"; }
+
+      // Numerically stable softmax(logits / T)
+      const scaled = logits.map((z) => z / temp);
+      const maxS = Math.max(...scaled);
+      const exps = scaled.map((s) => Math.exp(s - maxS));
+      const sumExp = exps.reduce((a, b) => a + b, 0);
+      const probs = exps.map((e) => e / sumExp);
+
+      const pTrue = probs[targetIdx];
+      const loss = -Math.log(Math.max(pTrue, 1e-12));
+      const diffUni = loss - Math.log(4);
+
+      const targetColor = pTrue >= 0.55 ? "#34d399" : pTrue >= 0.25 ? "#fbbf24" : "#fb7185";
+      const fillClass = pTrue >= 0.55 ? "target-good" : pTrue >= 0.25 ? "target-warn" : "target-bad";
+
+      rowRefs.forEach((ref, i) => {
+        const isT = i === targetIdx;
+        ref.radio.checked = isT;
+        ref.slider.value = logits[i];
+        ref.row.classList.toggle("is-target", isT);
+        ref.row.classList.toggle("bad-guess", isT && pTrue < 0.2);
+        ref.tag.style.display = isT ? "inline-flex" : "none";
+        ref.tag.className = `badge sm-target-tag ${pTrue >= 0.55 ? "emerald" : pTrue >= 0.25 ? "amber" : "rose"}`;
+
+        ref.z.textContent = logits[i].toFixed(1);
+        ref.zt.textContent = scaled[i].toFixed(2);
+        ref.p.textContent = `${(probs[i] * 100).toFixed(1)}%`;
+        ref.p.style.color = isT ? targetColor : "var(--cyan)";
+
+        ref.fill.style.width = `${(probs[i] * 100).toFixed(2)}%`;
+        ref.fill.className = `sm-bar-fill ${isT ? fillClass : ""}`;
+      });
+
+      pTrueEl.textContent = pTrue.toFixed(3);
+      pTrueEl.style.color = targetColor;
+      lossValEl.textContent = loss.toFixed(3);
+      lossValEl.style.color = targetColor;
+
+      vsUniformEl.textContent = `${diffUni >= 0 ? "+" : ""}${diffUni.toFixed(2)} nats`;
+      vsUniformEl.style.color = diffUni <= 0 ? "var(--emerald)" : "var(--rose)";
+
+      if (pTrue >= 0.7) { zoneBadge.textContent = "Confident & right"; zoneBadge.className = "badge emerald"; }
+      else if (pTrue >= 0.25) { zoneBadge.textContent = "Uncertain"; zoneBadge.className = "badge amber"; }
+      else { zoneBadge.textContent = "Confident wrong!"; zoneBadge.className = "badge rose"; }
+
+      formulaBox.innerHTML = `target="<strong>${TOKENS[targetIdx]}</strong>" &nbsp;|&nbsp; p_true = ${pTrue.toFixed(4)} &nbsp;|&nbsp; loss = −ln(${pTrue.toFixed(4)}) = <strong style="color:${targetColor}">${loss.toFixed(4)}</strong> &nbsp;|&nbsp; max(z/T) = ${maxS.toFixed(2)}`;
+
+      // Update SVG marker
+      const clamped = loss > Y_MAX;
+      const cx = xMap(pTrue);
+      const cy = yMap(loss);
+
+      dynDropX.setAttribute("x1", cx); dynDropX.setAttribute("x2", cx);
+      dynDropX.setAttribute("y1", yMap(0)); dynDropX.setAttribute("y2", cy);
+      dynDropX.setAttribute("stroke", targetColor);
+
+      dynDropY.setAttribute("x1", xMap(0)); dynDropY.setAttribute("x2", cx);
+      dynDropY.setAttribute("y1", cy); dynDropY.setAttribute("y2", cy);
+      dynDropY.setAttribute("stroke", targetColor);
+
+      dynHalo.setAttribute("cx", cx); dynHalo.setAttribute("cy", cy);
+      dynHalo.setAttribute("fill", pTrue >= 0.55 ? "rgba(52,211,153,0.22)" : pTrue >= 0.25 ? "rgba(251,191,36,0.22)" : "rgba(251,113,133,0.25)");
+
+      dynDot.setAttribute("cx", cx); dynDot.setAttribute("cy", cy);
+      dynDot.setAttribute("fill", targetColor);
+
+      const text = `${clamped ? "↑ " : ""}p=${pTrue.toFixed(2)}, L=${loss.toFixed(2)}`;
+      dynLabel.textContent = text;
+      const boxW = text.length * 7 + 16;
+      const boxH = 22;
+      const lx = Math.min(W - padR - boxW, Math.max(padL + 6, pTrue > 0.62 ? cx - boxW - 12 : cx + 12));
+      const ly = Math.min(padT + plotH - boxH - 4, Math.max(padT + 4, cy - boxH / 2 - (clamped ? -16 : 12)));
+      dynLabelBg.setAttribute("x", lx);
+      dynLabelBg.setAttribute("y", ly);
+      dynLabelBg.setAttribute("width", boxW);
+      dynLabelBg.setAttribute("height", boxH);
+      dynLabelBg.setAttribute("stroke", targetColor);
+      dynLabel.setAttribute("x", lx + 8);
+      dynLabel.setAttribute("y", ly + 15);
+    }
+
+    tempInput.addEventListener("input", () => {
+      temp = Number(tempInput.value);
+      update();
+    });
+
+    document.getElementById("sm-preset-good").addEventListener("click", () => {
+      logits = [4.2, 0.5, -0.4, -1.0];
+      targetIdx = 0;
+      temp = 1.0;
+      tempInput.value = temp;
+      update();
+    });
+
+    document.getElementById("sm-preset-uniform").addEventListener("click", () => {
+      logits = [0.0, 0.0, 0.0, 0.0];
+      targetIdx = 0;
+      temp = 1.0;
+      tempInput.value = temp;
+      update();
+    });
+
+    document.getElementById("sm-preset-wrong").addEventListener("click", () => {
+      logits = [-2.5, 3.8, 0.2, 0.0];
+      targetIdx = 0;
+      temp = 1.0;
+      tempInput.value = temp;
+      update();
+    });
+
+    update();
+  })();
+
+  onTabLeave = (nextTab) => {
+    if (nextTab !== "matmul") stopMatmulSweep();
+  };
+})();
+</script>
+</body>
+</html>
