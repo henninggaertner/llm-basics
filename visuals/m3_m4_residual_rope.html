@@ -1,0 +1,2816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Milestones 3 &amp; 4: Residual Stream &amp; RoPE — Interactive Visualizer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-deep: #0b1120;
+    --card: #1e293b;
+    --card-alt: #162033;
+    --border: #334155;
+    --border-strong: #475569;
+    --text: #f1f5f9;
+    --text-dim: #cbd5e1;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.14);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 10px 30px rgba(2, 6, 23, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 12% 0%, #172554 0%, var(--bg) 38%, var(--bg-deep) 100%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 22px 20px 64px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .header-top-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .hub-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid var(--border);
+    transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+
+  .hub-link:hover {
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.5);
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  .brand-kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .brand h1 {
+    margin: 2px 0 0;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .offline-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+
+  .offline-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+    animation: pulseDot 2.2s ease-in-out infinite;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.85); }
+  }
+
+  /* Tab Bar */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 6px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    position: sticky;
+    top: 10px;
+    z-index: 30;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 24px rgba(2, 6, 23, 0.35);
+  }
+
+  .tab-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 12px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    text-align: center;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    background: rgba(51, 65, 85, 0.45);
+  }
+
+  .tab-btn.active {
+    background: var(--card);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.14);
+  }
+
+  .tab-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(148, 163, 184, 0.15);
+    color: inherit;
+    flex-shrink: 0;
+  }
+
+  .tab-btn.active .tab-num {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  .tab-panel {
+    display: none;
+    animation: fadeSlide 0.24s ease;
+  }
+
+  .tab-panel.active {
+    display: block;
+  }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Cards & Surfaces */
+  .card {
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.94) 0%, rgba(22, 32, 51, 0.96) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 18px;
+  }
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-sub {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* Badges & Pills */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  .badge-cyan {
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+
+  .badge-emerald {
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border-color: rgba(52, 211, 153, 0.35);
+  }
+
+  .badge-amber {
+    color: var(--amber);
+    background: var(--amber-soft);
+    border-color: rgba(251, 191, 36, 0.35);
+  }
+
+  .badge-rose {
+    color: var(--rose);
+    background: var(--rose-soft);
+    border-color: rgba(251, 113, 133, 0.4);
+  }
+
+  /* Controls Grid */
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .control-box {
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .control-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .control-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+
+  /* Segmented Toggles */
+  .seg-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    background: rgba(11, 17, 32, 0.8);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+  }
+
+  .seg-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    text-align: center;
+  }
+
+  .seg-btn:hover {
+    color: var(--text);
+    background: rgba(51, 65, 85, 0.4);
+  }
+
+  .seg-btn.active-cyan {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+  }
+
+  .seg-btn.active-emerald {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border-color: rgba(52, 211, 153, 0.45);
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.16);
+  }
+
+  .seg-btn.active-rose {
+    background: var(--rose-soft);
+    color: var(--rose);
+    border-color: rgba(251, 113, 133, 0.5);
+    box-shadow: 0 0 12px rgba(251, 113, 133, 0.2);
+  }
+
+  .seg-btn.active-amber {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border-color: rgba(251, 191, 36, 0.45);
+  }
+
+  /* Range Sliders */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    background: #0b1120;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--cyan);
+    border: 2px solid #0b1120;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.14);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--cyan);
+    border: 2px solid #0b1120;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    cursor: pointer;
+  }
+
+  input[type="range"].slider-amber::-webkit-slider-thumb {
+    background: var(--amber);
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+  }
+
+  input[type="range"].slider-amber::-moz-range-thumb {
+    background: var(--amber);
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+  }
+
+  input[type="range"].slider-emerald::-webkit-slider-thumb {
+    background: var(--emerald);
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.65);
+  }
+
+  input[type="range"].slider-emerald::-moz-range-thumb {
+    background: var(--emerald);
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.65);
+  }
+
+  .slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  /* Action / Preset Buttons */
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: rgba(30, 41, 59, 0.85);
+    color: var(--text-dim);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.16s ease;
+  }
+
+  .btn:hover {
+    color: var(--text);
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(52, 211, 153, 0.22));
+    border-color: rgba(56, 189, 248, 0.55);
+    color: var(--text);
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.18);
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.34), rgba(52, 211, 153, 0.32));
+    border-color: var(--cyan);
+  }
+
+  .btn-primary.playing {
+    background: linear-gradient(135deg, rgba(251, 113, 133, 0.26), rgba(251, 191, 36, 0.22));
+    border-color: rgba(251, 113, 133, 0.55);
+    color: var(--rose);
+  }
+
+  /* Canvas Wrappers */
+  .canvas-frame {
+    position: relative;
+    background: radial-gradient(circle at 50% 42%, #131f37 0%, #0b1120 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: inset 0 0 36px rgba(2, 6, 23, 0.6);
+  }
+
+  .canvas-frame canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  #residualCanvas {
+    aspect-ratio: 1220 / 600;
+  }
+
+  #ropeClocksCanvas {
+    aspect-ratio: 1200 / 390;
+  }
+
+  #ropePlotCanvas {
+    aspect-ratio: 1200 / 275;
+  }
+
+  .canvas-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    background: rgba(11, 17, 32, 0.85);
+    border-top: 1px solid rgba(51, 65, 85, 0.7);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Block Inspector Card */
+  .inspector-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  @media (max-width: 860px) {
+    .inspector-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .formula-box {
+    background: rgba(11, 17, 32, 0.82);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .formula-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed rgba(51, 65, 85, 0.65);
+  }
+
+  .formula-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .formula-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .formula-expr {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .formula-expr .hl-cyan { color: var(--cyan); }
+  .formula-expr .hl-emerald { color: var(--emerald); }
+  .formula-expr .hl-amber { color: var(--amber); }
+  .formula-expr .hl-rose { color: var(--rose); }
+  .formula-expr .struck {
+    color: var(--rose);
+    text-decoration: line-through;
+    opacity: 0.72;
+  }
+
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .metric-tile {
+    background: rgba(11, 17, 32, 0.78);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .metric-k {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .metric-v {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .metric-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  /* RoPE Telemetry Hero */
+  .rope-telemetry {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 920px) {
+    .rope-telemetry {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .tele-card {
+    background: rgba(11, 17, 32, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .tele-card.invariant-hero {
+    border-color: rgba(52, 211, 153, 0.55);
+    background: linear-gradient(135deg, rgba(16, 46, 42, 0.65) 0%, rgba(11, 17, 32, 0.92) 100%);
+    box-shadow: 0 0 24px rgba(52, 211, 153, 0.14);
+  }
+
+  .tele-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .tele-num {
+    font-family: var(--mono);
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .tele-foot {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .invariant-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #06281e;
+    background: var(--emerald);
+    padding: 2px 8px;
+    border-radius: 999px;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.65);
+  }
+
+  .proof-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 15px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  .block-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .block-pill-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: rgba(11, 17, 32, 0.72);
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .block-pill-btn:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  .block-pill-btn.selected {
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.55);
+  }
+
+  @media (max-width: 640px) {
+    .tab-bar {
+      grid-template-columns: 1fr;
+    }
+    .app-shell {
+      padding: 16px 12px 48px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Header -->
+  <header class="header">
+    <div class="brand">
+      <div class="header-top-row">
+        <a class="hub-link" href="./index.html">← Visual Lab Hub</a>
+        <span class="brand-kicker">Milestones 3 &amp; 4 · Transformer Dynamics</span>
+      </div>
+      <h1>Residual Stream &amp; Rotary Positional Embeddings</h1>
+      <p class="brand-sub">Explore how Pre-Norm skip highways preserve gradient flow across depth and how 2D clock rotations make dot products purely relative.</p>
+    </div>
+    <div class="offline-pill">
+      <span class="offline-dot"></span>
+      <span>60 FPS · VANILLA CANVAS</span>
+    </div>
+  </header>
+
+  <!-- Main Tabs -->
+  <nav class="tab-bar" role="tablist" aria-label="Visualization Tabs">
+    <button class="tab-btn active" id="tabBtnResidual" role="tab" aria-selected="true" type="button">
+      <span class="tab-num">M3</span>
+      <span>Residual Stream &amp; Gradient Highway</span>
+    </button>
+    <button class="tab-btn" id="tabBtnRope" role="tab" aria-selected="false" type="button">
+      <span class="tab-num">M4</span>
+      <span>RoPE — Rotary Positional Embeddings</span>
+    </button>
+  </nav>
+
+  <!-- =================================================================== -->
+  <!-- TAB 1: RESIDUAL STREAM & GRADIENT HIGHWAY (MILESTONE 3)             -->
+  <!-- =================================================================== -->
+  <section class="tab-panel active" id="panelResidual" role="tabpanel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">
+            6-Block Pre-Norm Transformer Highway
+            <span class="badge badge-cyan">Attn: Communicates across tokens T</span>
+            <span class="badge badge-emerald">MLP: Thinks per token along C</span>
+          </h2>
+          <p class="card-sub">Toggle residual connections and drag the Jacobian slope to watch gradients either cruise untouched back to Layer 1 or collapse / explode.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="presetHealthy" type="button">Healthy Highway</button>
+          <button class="btn" id="presetVanish" type="button">Vanish (0.65⁶)</button>
+          <button class="btn" id="presetExplode" type="button">Explode (1.40⁶)</button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-box">
+          <div class="control-label-row">
+            <span>Pass Direction</span>
+            <span class="control-val" id="modeStatusLabel">BACKWARD</span>
+          </div>
+          <div class="seg-group">
+            <button class="seg-btn" id="btnModeForward" type="button">Forward Pass (Write)</button>
+            <button class="seg-btn active-cyan" id="btnModeBackward" type="button">Backward Pass (∇ Flow)</button>
+          </div>
+        </div>
+
+        <div class="control-box">
+          <div class="control-label-row">
+            <span>Residual Connections (+)</span>
+            <span class="control-val" id="resStatusLabel" style="color: var(--emerald);">ON · HIGHWAY</span>
+          </div>
+          <div class="seg-group">
+            <button class="seg-btn active-emerald" id="btnResOn" type="button">Residuals ON (+)</button>
+            <button class="seg-btn" id="btnResOff" type="button">Residuals OFF (✕)</button>
+          </div>
+        </div>
+
+        <div class="control-box">
+          <div class="control-label-row">
+            <span>Per-Block Jacobian Slope (s)</span>
+            <span class="control-val" id="slopeValLabel">0.65</span>
+          </div>
+          <input id="slopeSlider" type="range" min="0.40" max="1.40" step="0.01" value="0.65" />
+          <div class="slider-ticks">
+            <span>0.40 (vanish)</span>
+            <span>1.00 (unit)</span>
+            <span>1.40 (explode)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-frame">
+        <canvas id="residualCanvas" width="1220" height="600"></canvas>
+        <div class="canvas-hint">
+          <span>Click any block in the diagram to inspect its Pre-Norm equations &amp; exact local gradient.</span>
+          <span class="mono" id="chainSummaryHint">Highway slope = 1.00 → Layer 1 signal intact</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clickable Block Inspection Card -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title" id="inspectTitle">Block 1 Inspection (Earliest Layer — Hardest to Train)</h3>
+          <p class="card-sub" id="inspectSub">Pre-Norm reads from the residual bus, computes a delta, and writes it back with +.</p>
+        </div>
+        <div class="block-pills" id="blockPills">
+          <button class="block-pill-btn selected" data-block="1" type="button">Block 1</button>
+          <button class="block-pill-btn" data-block="2" type="button">Block 2</button>
+          <button class="block-pill-btn" data-block="3" type="button">Block 3</button>
+          <button class="block-pill-btn" data-block="4" type="button">Block 4</button>
+          <button class="block-pill-btn" data-block="5" type="button">Block 5</button>
+          <button class="block-pill-btn" data-block="6" type="button">Block 6</button>
+        </div>
+      </div>
+
+      <div class="inspector-grid">
+        <div class="formula-box">
+          <div class="formula-row">
+            <span class="formula-tag">Attention Sub-Block</span>
+            <span class="formula-expr" id="formulaAttn">x<sub>l+½</sub> = <span class="hl-emerald">x<sub>l</sub> +</span> <span class="hl-cyan">Attn(Norm(x<sub>l</sub>))</span></span>
+          </div>
+          <div class="formula-row">
+            <span class="formula-tag">MLP Sub-Block</span>
+            <span class="formula-expr" id="formulaMlp">x<sub>l+1</sub> = <span class="hl-emerald">x<sub>l+½</sub> +</span> <span class="hl-emerald">MLP(Norm(x<sub>l+½</sub>))</span></span>
+          </div>
+          <div class="formula-row">
+            <span class="formula-tag">Local Backward Jacobian</span>
+            <span class="formula-expr" id="formulaJac">∂x<sub>l+1</sub>/∂x<sub>l</sub> = <span class="hl-emerald">I</span> + ∂F/∂x<sub>l</sub></span>
+          </div>
+          <div class="formula-row">
+            <span class="formula-tag">6-Layer Chain Product</span>
+            <span class="formula-expr" id="formulaChain">∂L/∂x<sub>1</sub> = ∂L/∂x<sub>7</sub> · ∏(I + ∂F<sub>i</sub>/∂x<sub>i</sub>)</span>
+          </div>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-tile">
+            <span class="metric-k">Depth From Loss (k)</span>
+            <span class="metric-v" id="metricDepth">6 blocks</span>
+            <span class="metric-sub" id="metricDepthSub">Layer 1 receives gradient after 6 hops</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-k">Gradient Norm ||∂L/∂x<sub>l</sub>||</span>
+            <span class="metric-v" id="metricGrad" style="color: var(--emerald);">1.234</span>
+            <span class="metric-sub" id="metricGradSub">Identity highway floor = 1.000</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-k">Without Skip (s<sup>k</sup>)</span>
+            <span class="metric-v" id="metricNoSkip" style="color: var(--rose);">0.075</span>
+            <span class="metric-sub" id="metricNoSkipSub">0.65⁶ = 0.0754 (vanishing!)</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-k">Learning Signal Health</span>
+            <span class="metric-v" id="metricHealth" style="color: var(--emerald);">STRONG</span>
+            <span class="metric-sub" id="metricHealthSub">Clean slope-1 gradient superhighway</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- TAB 2: ROPE — ROTARY POSITIONAL EMBEDDINGS (MILESTONE 4)            -->
+  <!-- =================================================================== -->
+  <section class="tab-panel" id="panelRope" role="tabpanel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">
+            RoPE: Rotating 2D Pairs Encodes Pure Relative Distance
+            <span class="badge badge-cyan">q(m) · Query</span>
+            <span class="badge badge-amber">k(n) · Key</span>
+          </h2>
+          <p class="card-sub">Slide both positions forward together: all 3 frequency clocks spin at different speeds, yet every relative angle Δα and the 6D dot product remain completely frozen.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnPlayShift" type="button">▶ Play Simultaneous Shift</button>
+          <button class="btn" id="btnToggleOffset" type="button">Content: Aligned (φ_q = φ_k)</button>
+          <button class="btn" id="btnResetRope" type="button">Reset</button>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls-grid">
+        <div class="control-box">
+          <div class="control-label-row">
+            <span>Query Position (m)</span>
+            <span class="control-val" id="mValLabel">m = 7.0</span>
+          </div>
+          <input id="sliderM" type="range" min="0" max="24" step="1" value="7" />
+          <div class="slider-ticks">
+            <span>pos 0</span>
+            <span>pos 12</span>
+            <span>pos 24</span>
+          </div>
+        </div>
+
+        <div class="control-box">
+          <div class="control-label-row">
+            <span>Key Position (n)</span>
+            <span class="control-val" id="nValLabel" style="color: var(--amber);">n = 3.0</span>
+          </div>
+          <input id="sliderN" class="slider-amber" type="range" min="0" max="24" step="1" value="3" />
+          <div class="slider-ticks">
+            <span>pos 0</span>
+            <span>pos 12</span>
+            <span>pos 24</span>
+          </div>
+        </div>
+
+        <div class="control-box">
+          <div class="control-label-row">
+            <span>Shift Both Together (+Δ)</span>
+            <span class="control-val" id="shiftValLabel" style="color: var(--emerald);">+0.00</span>
+          </div>
+          <input id="sliderShift" class="slider-emerald" type="range" min="0" max="24" step="0.05" value="0" />
+          <div class="slider-ticks">
+            <span>+0</span>
+            <span>+12</span>
+            <span>+24 (both move!)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Telemetry Box -->
+      <div class="rope-telemetry">
+        <div class="tele-card">
+          <div class="tele-label">
+            <span>Active Token Positions</span>
+            <span class="mono" style="color: var(--emerald);">+Δ shift</span>
+          </div>
+          <div class="tele-num">
+            <span style="color: var(--cyan);" id="teleM">7.00</span>
+            <span style="color: var(--text-muted); font-size: 16px;"> / </span>
+            <span style="color: var(--amber);" id="teleN">3.00</span>
+          </div>
+          <div class="tele-foot">m = m₀ + Δ &nbsp;|&nbsp; n = n₀ + Δ</div>
+        </div>
+
+        <div class="tele-card">
+          <div class="tele-label">
+            <span>Relative Distance</span>
+            <span class="mono" style="color: var(--cyan);">m − n</span>
+          </div>
+          <div class="tele-num" id="teleRelDist" style="color: var(--text);">+4</div>
+          <div class="tele-foot" id="teleRelFoot">Unchanged under simultaneous shift</div>
+        </div>
+
+        <div class="tele-card invariant-hero">
+          <div class="tele-label">
+            <span>6D Dot Product</span>
+            <span class="invariant-pill" id="invariantBadge">INVARIANT!</span>
+          </div>
+          <div class="tele-num" id="teleDot" style="color: var(--emerald);">+0.4367</div>
+          <div class="tele-foot" id="teleDotDrift">RoPE(q,m)·RoPE(k,n) · drift 0.000000</div>
+        </div>
+
+        <div class="tele-card">
+          <div class="tele-label">
+            <span>Pair Contributions</span>
+            <span class="mono" style="color: var(--text-muted);">3 planes</span>
+          </div>
+          <div class="tele-num" style="font-size: 15px; line-height: 1.5;" id="telePairs">
+            <span style="color: var(--cyan);">-0.654</span> + <span style="color: var(--emerald);">+0.170</span> + <span style="color: var(--amber);">+0.921</span>
+          </div>
+          <div class="tele-foot">cos(Δα₀) + cos(Δα₁) + cos(Δα₂)</div>
+        </div>
+      </div>
+
+      <div class="proof-banner">
+        <span><strong style="color: var(--cyan);">Algebraic Identity:</strong> RoPE(q, m)ᵀ · RoPE(k, n) = (R(mθ)q)ᵀ (R(nθ)k) = qᵀ R((n − m)θ) k</span>
+        <span style="color: var(--emerald);">Absolute positions m, n cancel out — only (m − n) survives!</span>
+      </div>
+
+      <!-- 3 Scientific Clocks Canvas -->
+      <div class="canvas-frame" style="margin-bottom: 18px;">
+        <canvas id="ropeClocksCanvas" width="1200" height="390"></canvas>
+        <div class="canvas-hint">
+          <span>Each 2D pair rotates at its own angular velocity θ<sub>k</sub>. Notice how the shaded wedge Δα = (m − n)·θ<sub>k</sub> spins like a rigid solid without ever stretching or shrinking.</span>
+          <span class="mono" style="color: var(--cyan);">θ = [1.00, 0.35, 0.10] rad/pos</span>
+        </div>
+      </div>
+
+      <!-- Decay Plot Canvas -->
+      <div class="card-header" style="margin-top: 6px; margin-bottom: 10px;">
+        <div>
+          <h3 class="card-title">Attention Dot Product vs. Relative Distance (m − n)</h3>
+          <p class="card-sub">Summing multiple rotating frequency pairs creates constructive alignment at small distances and natural destructive long-term decay as |m − n| grows.</p>
+        </div>
+        <div class="btn-row">
+          <span class="badge badge-cyan">3-Pair Exact 6D Sum</span>
+          <span class="badge badge-emerald">Multi-Freq Decay Envelope</span>
+          <span class="badge badge-amber">Live (m − n) Marker</span>
+        </div>
+      </div>
+      <div class="canvas-frame">
+        <canvas id="ropePlotCanvas" width="1200" height="275"></canvas>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // =========================================================================
+  // Shared Utilities & Tab Navigation
+  // =========================================================================
+  var activeTab = "residual";
+
+  var tabBtnResidual = document.getElementById("tabBtnResidual");
+  var tabBtnRope = document.getElementById("tabBtnRope");
+  var panelResidual = document.getElementById("panelResidual");
+  var panelRope = document.getElementById("panelRope");
+
+  function switchTab(name) {
+    activeTab = name;
+    var isRes = name === "residual";
+    tabBtnResidual.classList.toggle("active", isRes);
+    tabBtnRope.classList.toggle("active", !isRes);
+    tabBtnResidual.setAttribute("aria-selected", isRes ? "true" : "false");
+    tabBtnRope.setAttribute("aria-selected", !isRes ? "true" : "false");
+    panelResidual.classList.toggle("active", isRes);
+    panelRope.classList.toggle("active", !isRes);
+    resizeAllCanvases();
+  }
+
+  tabBtnResidual.addEventListener("click", function () { switchTab("residual"); });
+  tabBtnRope.addEventListener("click", function () { switchTab("rope"); });
+
+  function setupCanvasHiDPI(canvas, logicalW, logicalH) {
+    var rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return null;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var targetW = Math.round(rect.width * dpr);
+    var targetH = Math.round(rect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(targetW / logicalW, 0, 0, targetH / logicalH, 0, 0);
+    return ctx;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function formatSigned(v, digits) {
+    var d = digits === undefined ? 4 : digits;
+    var s = Math.abs(v) < 1e-9 ? 0 : v;
+    return (s >= 0 ? "+" : "") + s.toFixed(d);
+  }
+
+  // =========================================================================
+  // TAB 1: RESIDUAL STREAM & GRADIENT HIGHWAY (MILESTONE 3)
+  // =========================================================================
+  var RES_W = 1220;
+  var RES_H = 600;
+  var BUS_Y = 232;
+  var NUM_BLOCKS = 6;
+
+  var resCanvas = document.getElementById("residualCanvas");
+
+  // Controls
+  var btnModeForward = document.getElementById("btnModeForward");
+  var btnModeBackward = document.getElementById("btnModeBackward");
+  var btnResOn = document.getElementById("btnResOn");
+  var btnResOff = document.getElementById("btnResOff");
+  var slopeSlider = document.getElementById("slopeSlider");
+  var slopeValLabel = document.getElementById("slopeValLabel");
+  var modeStatusLabel = document.getElementById("modeStatusLabel");
+  var resStatusLabel = document.getElementById("resStatusLabel");
+  var chainSummaryHint = document.getElementById("chainSummaryHint");
+
+  var presetHealthy = document.getElementById("presetHealthy");
+  var presetVanish = document.getElementById("presetVanish");
+  var presetExplode = document.getElementById("presetExplode");
+
+  // Inspector elements
+  var blockPills = document.getElementById("blockPills");
+  var inspectTitle = document.getElementById("inspectTitle");
+  var inspectSub = document.getElementById("inspectSub");
+  var formulaAttn = document.getElementById("formulaAttn");
+  var formulaMlp = document.getElementById("formulaMlp");
+  var formulaJac = document.getElementById("formulaJac");
+  var formulaChain = document.getElementById("formulaChain");
+  var metricDepth = document.getElementById("metricDepth");
+  var metricDepthSub = document.getElementById("metricDepthSub");
+  var metricGrad = document.getElementById("metricGrad");
+  var metricGradSub = document.getElementById("metricGradSub");
+  var metricNoSkip = document.getElementById("metricNoSkip");
+  var metricNoSkipSub = document.getElementById("metricNoSkipSub");
+  var metricHealth = document.getElementById("metricHealth");
+  var metricHealthSub = document.getElementById("metricHealthSub");
+
+  var resState = {
+    mode: "backward",     // "forward" | "backward"
+    residualsOn: true,
+    slope: 0.65,
+    selectedBlock: 1,     // 1..6
+    hoveredBlock: 0,      // 0 = none, 1..6
+    // Smoothly animated bar heights (indices 0=Embed, 1..6=Blocks 1..6, 7=LM Head)
+    animBarMags: [1, 1, 1, 1, 1, 1, 1, 1],
+    animHighwayGlow: 1.0,
+    time: 0
+  };
+
+  // Layout geometry for 6 blocks + endpoints
+  var embedBox = { x: 16, y: BUS_Y - 40, w: 68, h: 80 };
+  var finalNormBox = { x: 1076, y: BUS_Y - 40, w: 60, h: 80 };
+  var lmHeadBox = { x: 1146, y: BUS_Y - 40, w: 60, h: 80 };
+
+  var blockLayouts = [];
+  (function buildBlockLayouts() {
+    var startX = 96;
+    var pitch = 162;
+    var bw = 152;
+    for (var i = 0; i < NUM_BLOCKS; i++) {
+      var bx = startX + i * pitch;
+      blockLayouts.push({
+        index: i + 1,
+        x: bx,
+        y: 62,
+        w: bw,
+        h: 344,
+        // Attention sub-block (above bus, left half)
+        attnTapX: bx + 16,
+        attnAddX: bx + 68,
+        attnBox: { x: bx + 10, y: 104, w: 64, h: 66 },
+        // MLP sub-block (below bus, right half)
+        mlpTapX: bx + 84,
+        mlpAddX: bx + 136,
+        mlpBox: { x: bx + 78, y: 294, w: 64, h: 66 },
+        cx: bx + bw * 0.5
+      });
+    }
+  })();
+
+  // Compute exact gradient magnitudes for k hops from LM Head
+  // Index 0 = Embed (6 hops), 1 = Block 1 input (6 hops)... wait:
+  // Let's map each block l (1..6) to the gradient exiting Block l (entering Block l's parameters, after k = 7 - l blocks from loss):
+  // Block 6 -> k=1 (s^1), Block 5 -> k=2 (s^2), ..., Block 1 -> k=6 (s^6)!
+  // That way Block 1 directly shows 0.65^6 = 0.075 and 1.40^6 = 7.53!
+  function getGradMagnitude(blockIndex, residualsOn, slope) {
+    // blockIndex: 1..6 (0 for Embed = same as Block 1 input, 7 for LM Head = 1.0)
+    if (blockIndex === 7) return 1.0;
+    var k = blockIndex === 0 ? 6 : (NUM_BLOCKS + 1 - blockIndex);
+    if (!residualsOn) {
+      return Math.pow(slope, k);
+    }
+    // With Pre-Norm residuals: exact identity highway floor = 1.000 + small bounded residual branch variance
+    return 1.0 + 0.055 * k * slope;
+  }
+
+  // Particle system for Tab 1
+  var mainParticles = [];
+  var branchParticles = [];
+  var addRipples = [];
+
+  (function initResParticles() {
+    for (var i = 0; i < 24; i++) {
+      mainParticles.push({
+        u: i / 24,
+        speed: 0.165 + (i % 3) * 0.014,
+        phase: i * 1.17
+      });
+    }
+    for (var b = 0; b < NUM_BLOCKS; b++) {
+      for (var p = 0; p < 3; p++) {
+        branchParticles.push({
+          blockIdx: b,
+          kind: "attn",
+          u: (p / 3 + b * 0.13) % 1,
+          speed: 0.52
+        });
+        branchParticles.push({
+          blockIdx: b,
+          kind: "mlp",
+          u: (p / 3 + b * 0.13 + 0.5) % 1,
+          speed: 0.52
+        });
+      }
+    }
+  })();
+
+  function updateResUI() {
+    var isFwd = resState.mode === "forward";
+    var on = resState.residualsOn;
+    var s = resState.slope;
+
+    btnModeForward.className = "seg-btn" + (isFwd ? " active-cyan" : "");
+    btnModeBackward.className = "seg-btn" + (!isFwd ? " active-cyan" : "");
+    modeStatusLabel.textContent = isFwd ? "FORWARD (WRITE)" : "BACKWARD (∇ FLOW)";
+
+    btnResOn.className = "seg-btn" + (on ? " active-emerald" : "");
+    btnResOff.className = "seg-btn" + (!on ? " active-rose" : "");
+    resStatusLabel.textContent = on ? "ON · HIGHWAY" : "OFF · NO SKIP";
+    resStatusLabel.style.color = on ? "var(--emerald)" : "var(--rose)";
+
+    slopeSlider.value = s.toFixed(2);
+    slopeValLabel.textContent = s.toFixed(2);
+
+    var s6 = Math.pow(s, 6);
+    if (on) {
+      chainSummaryHint.textContent = "Residuals ON: local highway slope = 1.00 → Layer 1 receives strong, healthy gradient (" + getGradMagnitude(1, true, s).toFixed(3) + ")";
+      chainSummaryHint.style.color = "var(--emerald)";
+    } else if (s < 0.92) {
+      chainSummaryHint.textContent = "Residuals OFF (VANISHING): " + s.toFixed(2) + "⁶ = " + s6.toFixed(3) + " — Layer 1 starved of learning signal!";
+      chainSummaryHint.style.color = "var(--rose)";
+    } else if (s > 1.08) {
+      chainSummaryHint.textContent = "Residuals OFF (EXPLODING): " + s.toFixed(2) + "⁶ = " + s6.toFixed(2) + " — Gradients blow up exponentially!";
+      chainSummaryHint.style.color = "var(--rose)";
+    } else {
+      chainSummaryHint.textContent = "Residuals OFF (FRAGILE): " + s.toFixed(2) + "⁶ = " + s6.toFixed(3) + " — Balanced only on a knife-edge near s = 1.00";
+      chainSummaryHint.style.color = "var(--amber)";
+    }
+
+    updateInspectorCard();
+  }
+
+  function updateInspectorCard() {
+    var l = resState.selectedBlock;
+    var on = resState.residualsOn;
+    var s = resState.slope;
+    var k = NUM_BLOCKS + 1 - l;
+    var gradNow = getGradMagnitude(l, on, s);
+    var gradNoSkip = Math.pow(s, k);
+
+    var pillBtns = blockPills.querySelectorAll(".block-pill-btn");
+    for (var i = 0; i < pillBtns.length; i++) {
+      var bNum = parseInt(pillBtns[i].getAttribute("data-block"), 10);
+      pillBtns[i].classList.toggle("selected", bNum === l);
+    }
+
+    var roleHint = l === 1 ? "Earliest Layer — Farthest From Loss" :
+                   l === 6 ? "Top Layer — Directly Feeds Final Norm & LM Head" :
+                   "Intermediate Transformer Layer " + l + " of 6";
+    inspectTitle.textContent = "Block " + l + " Inspection (" + roleHint + ")";
+    inspectSub.textContent = on
+      ? "Pre-Norm reads x_" + l + " from the residual stream, computes Δ_attn and Δ_mlp, and adds them back cleanly via +."
+      : "Skip connections are severed! Activations and gradients must pass multiplicatively through every sub-layer.";
+
+    if (on) {
+      formulaAttn.innerHTML = "h<sub>" + l + "</sub> = <span class=\"hl-emerald\">x<sub>" + l + "</sub> +</span> <span class=\"hl-cyan\">Attn(Norm(x<sub>" + l + "</sub>))</span>";
+      formulaMlp.innerHTML = "x<sub>" + (l + 1) + "</sub> = <span class=\"hl-emerald\">h<sub>" + l + "</sub> +</span> <span class=\"hl-emerald\">MLP(Norm(h<sub>" + l + "</sub>))</span>";
+      formulaJac.innerHTML = "∂x<sub>" + (l + 1) + "</sub>/∂x<sub>" + l + "</sub> = <span class=\"hl-emerald\">I</span> + ∂F<sub>" + l + "</sub>/∂x<sub>" + l + "</sub> <span style=\"color:var(--text-muted);font-size:12px;\">(highway slope = 1)</span>";
+      formulaChain.innerHTML = "∂L/∂x<sub>" + l + "</sub> = ∂L/∂x<sub>7</sub> · ∏<sub>i=" + l + "..6</sub>(<span class=\"hl-emerald\">I</span> + ∂F<sub>i</sub>/∂x<sub>i</sub>)";
+    } else {
+      formulaAttn.innerHTML = "h<sub>" + l + "</sub> = <span class=\"struck\">x<sub>" + l + "</sub> +</span> <span class=\"hl-cyan\">Attn(Norm(x<sub>" + l + "</sub>))</span>";
+      formulaMlp.innerHTML = "x<sub>" + (l + 1) + "</sub> = <span class=\"struck\">h<sub>" + l + "</sub> +</span> <span class=\"hl-emerald\">MLP(Norm(h<sub>" + l + "</sub>))</span>";
+      formulaJac.innerHTML = "∂x<sub>" + (l + 1) + "</sub>/∂x<sub>" + l + "</sub> = <span class=\"hl-rose\">∂F<sub>" + l + "</sub>/∂x<sub>" + l + "</sub></span> <span style=\"color:var(--rose);font-size:12px;\">(no I term!)</span>";
+      formulaChain.innerHTML = "||∂L/∂x<sub>" + l + "</sub>|| ≈ <span class=\"hl-rose\">s<sup>" + k + "</sup> = " + s.toFixed(2) + "<sup>" + k + "</sup> = " + (gradNoSkip >= 10 ? gradNoSkip.toFixed(2) : gradNoSkip.toFixed(3)) + "</span>";
+    }
+
+    metricDepth.textContent = k + (k === 1 ? " block" : " blocks");
+    metricDepthSub.textContent = "Gradient crosses " + k + " layer" + (k === 1 ? "" : "s") + " from LM Head";
+
+    metricGrad.textContent = gradNow >= 10 ? gradNow.toFixed(2) : gradNow.toFixed(3);
+    if (on) {
+      metricGrad.style.color = "var(--emerald)";
+      metricGradSub.textContent = "Identity floor 1.000 + branch Δ (" + (gradNow - 1).toFixed(3) + ")";
+    } else if (s < 0.92) {
+      metricGrad.style.color = "var(--rose)";
+      metricGradSub.textContent = "Exponential decay (" + (gradNow * 100).toFixed(1) + "% of loss grad)";
+    } else if (s > 1.08) {
+      metricGrad.style.color = "var(--rose)";
+      metricGradSub.textContent = "Exponential blow-up (" + gradNow.toFixed(2) + "× loss grad)";
+    } else {
+      metricGrad.style.color = "var(--amber)";
+      metricGradSub.textContent = "Near 1.0 only because s ≈ 1.00";
+    }
+
+    metricNoSkip.textContent = gradNoSkip >= 10 ? gradNoSkip.toFixed(2) : gradNoSkip.toFixed(3);
+    metricNoSkip.style.color = (s < 0.92 || s > 1.08) ? "var(--rose)" : "var(--amber)";
+    metricNoSkipSub.textContent = s.toFixed(2) + "^" + k + " = " + (gradNoSkip >= 10 ? gradNoSkip.toFixed(2) : gradNoSkip.toFixed(4));
+
+    if (on) {
+      metricHealth.textContent = "HEALTHY";
+      metricHealth.style.color = "var(--emerald)";
+      metricHealthSub.textContent = "Direct + highway guarantees gradient flow";
+    } else if (s < 0.92) {
+      metricHealth.textContent = "VANISHING";
+      metricHealth.style.color = "var(--rose)";
+      metricHealthSub.textContent = "Weights barely update at early layers";
+    } else if (s > 1.08) {
+      metricHealth.textContent = "EXPLODING";
+      metricHealth.style.color = "var(--rose)";
+      metricHealthSub.textContent = "Training diverges without skip highway";
+    } else {
+      metricHealth.textContent = "FRAGILE";
+      metricHealth.style.color = "var(--amber)";
+      metricHealthSub.textContent = "Any drift from s = 1.0 breaks training";
+    }
+  }
+
+  // Event listeners for Tab 1
+  btnModeForward.addEventListener("click", function () { resState.mode = "forward"; updateResUI(); });
+  btnModeBackward.addEventListener("click", function () { resState.mode = "backward"; updateResUI(); });
+  btnResOn.addEventListener("click", function () { resState.residualsOn = true; updateResUI(); });
+  btnResOff.addEventListener("click", function () { resState.residualsOn = false; updateResUI(); });
+  slopeSlider.addEventListener("input", function () {
+    resState.slope = parseFloat(slopeSlider.value);
+    updateResUI();
+  });
+
+  presetHealthy.addEventListener("click", function () {
+    resState.mode = "backward";
+    resState.residualsOn = true;
+    resState.slope = 0.65;
+    resState.selectedBlock = 1;
+    updateResUI();
+  });
+  presetVanish.addEventListener("click", function () {
+    resState.mode = "backward";
+    resState.residualsOn = false;
+    resState.slope = 0.65;
+    resState.selectedBlock = 1;
+    updateResUI();
+  });
+  presetExplode.addEventListener("click", function () {
+    resState.mode = "backward";
+    resState.residualsOn = false;
+    resState.slope = 1.40;
+    resState.selectedBlock = 1;
+    updateResUI();
+  });
+
+  blockPills.addEventListener("click", function (e) {
+    var btn = e.target.closest(".block-pill-btn");
+    if (!btn) return;
+    resState.selectedBlock = parseInt(btn.getAttribute("data-block"), 10);
+    updateInspectorCard();
+  });
+
+  function canvasLogicalCoords(canvas, clientX, clientY, logW, logH) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * logW,
+      y: ((clientY - rect.top) / rect.height) * logH
+    };
+  }
+
+  resCanvas.addEventListener("mousemove", function (e) {
+    var pt = canvasLogicalCoords(resCanvas, e.clientX, e.clientY, RES_W, RES_H);
+    var found = 0;
+    for (var i = 0; i < blockLayouts.length; i++) {
+      var b = blockLayouts[i];
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+        found = b.index;
+        break;
+      }
+    }
+    resState.hoveredBlock = found;
+    resCanvas.style.cursor = found > 0 ? "pointer" : "default";
+  });
+
+  resCanvas.addEventListener("mouseleave", function () {
+    resState.hoveredBlock = 0;
+    resCanvas.style.cursor = "default";
+  });
+
+  resCanvas.addEventListener("click", function (e) {
+    var pt = canvasLogicalCoords(resCanvas, e.clientX, e.clientY, RES_W, RES_H);
+    for (var i = 0; i < blockLayouts.length; i++) {
+      var b = blockLayouts[i];
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+        resState.selectedBlock = b.index;
+        updateInspectorCard();
+        break;
+      }
+    }
+  });
+
+  // Polyline helper for smooth particle travel along multi-segment paths
+  function samplePolyline(pts, u) {
+    var totalLen = 0;
+    var segLens = [];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var dx = pts[i + 1][0] - pts[i][0];
+      var dy = pts[i + 1][1] - pts[i][1];
+      var len = Math.hypot(dx, dy);
+      segLens.push(len);
+      totalLen += len;
+    }
+    var target = clamp(u, 0, 1) * totalLen;
+    var acc = 0;
+    for (var j = 0; j < segLens.length; j++) {
+      if (acc + segLens[j] >= target || j === segLens.length - 1) {
+        var frac = segLens[j] > 1e-6 ? (target - acc) / segLens[j] : 0;
+        return {
+          x: lerp(pts[j][0], pts[j + 1][0], frac),
+          y: lerp(pts[j][1], pts[j + 1][1], frac)
+        };
+      }
+      acc += segLens[j];
+    }
+    return { x: pts[0][0], y: pts[0][1] };
+  }
+
+  function buildSerialDetourPath() {
+    // When Residuals OFF, signal must zigzag sequentially through Attn -> MLP of every block
+    var pts = [[embedBox.x + embedBox.w, BUS_Y]];
+    for (var i = 0; i < blockLayouts.length; i++) {
+      var b = blockLayouts[i];
+      var attnMidY = b.attnBox.y + b.attnBox.h * 0.5;
+      var mlpMidY = b.mlpBox.y + b.mlpBox.h * 0.5;
+      pts.push([b.attnTapX, BUS_Y]);
+      pts.push([b.attnTapX, attnMidY]);
+      pts.push([b.attnAddX, attnMidY]);
+      pts.push([b.attnAddX, BUS_Y]);
+      pts.push([b.mlpTapX, BUS_Y]);
+      pts.push([b.mlpTapX, mlpMidY]);
+      pts.push([b.mlpAddX, mlpMidY]);
+      pts.push([b.mlpAddX, BUS_Y]);
+    }
+    pts.push([finalNormBox.x, BUS_Y]);
+    pts.push([lmHeadBox.x, BUS_Y]);
+    return pts;
+  }
+  var serialDetourPts = buildSerialDetourPath();
+
+  function drawGlowDot(ctx, x, y, r, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    var grad = ctx.createRadialGradient(x, y, 0, x, y, r * 2.8);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.28, color);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderResidualCanvas(dt) {
+    var ctx = setupCanvasHiDPI(resCanvas, RES_W, RES_H);
+    if (!ctx) return;
+
+    resState.time += dt;
+    var t = resState.time;
+    var on = resState.residualsOn;
+    var isFwd = resState.mode === "forward";
+    var s = resState.slope;
+
+    // Smoothly interpolate highway glow & bar magnitudes
+    resState.animHighwayGlow = lerp(resState.animHighwayGlow, on ? 1.0 : 0.0, clamp(dt * 8, 0, 1));
+    for (var idx = 0; idx <= 7; idx++) {
+      var targetMag = getGradMagnitude(idx, on, s);
+      resState.animBarMags[idx] = lerp(resState.animBarMags[idx], targetMag, clamp(dt * 9, 0, 1));
+    }
+
+    // Clear background
+    ctx.clearRect(0, 0, RES_W, RES_H);
+
+    // Subtle technical grid
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.22)";
+    ctx.lineWidth = 1;
+    for (var gx = 40; gx < RES_W; gx += 40) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, 420);
+      ctx.stroke();
+    }
+    for (var gy = 40; gy < 420; gy += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(RES_W, gy);
+      ctx.stroke();
+    }
+
+    // Top Lane Header Bar
+    ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    // Cyan Attention lane label
+    roundRectPath(ctx, 18, 16, 338, 28, 14);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("▲ ATTENTION: Communicates across tokens T (+Δ_attn)", 30, 30);
+
+    // Center Highway Status Pill
+    var statusText = on
+      ? (isFwd ? "RESIDUAL STREAM: Scratchpad Bus (Forward Write)" : "GRADIENT HIGHWAY ACTIVE: Local Slope = 1.00")
+      : (s < 0.92 ? "RESIDUALS OFF: Vanishing Collapse (" + s.toFixed(2) + "⁶ = " + Math.pow(s, 6).toFixed(3) + ")"
+        : s > 1.08 ? "RESIDUALS OFF: Exploding Blow-Up (" + s.toFixed(2) + "⁶ = " + Math.pow(s, 6).toFixed(2) + ")"
+        : "RESIDUALS OFF: Fragile Multiplicative Chain");
+    roundRectPath(ctx, 376, 16, 474, 28, 14);
+    ctx.fillStyle = on ? "rgba(52, 211, 153, 0.13)" : "rgba(251, 113, 133, 0.15)";
+    ctx.fill();
+    ctx.strokeStyle = on ? "rgba(52, 211, 153, 0.45)" : "rgba(251, 113, 133, 0.52)";
+    ctx.stroke();
+    ctx.fillStyle = on ? "#34d399" : "#fb7185";
+    ctx.textAlign = "center";
+    ctx.fillText(statusText, 613, 30);
+
+    // Emerald MLP lane label
+    roundRectPath(ctx, 870, 16, 332, 28, 14);
+    ctx.fillStyle = "rgba(52, 211, 153, 0.12)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+    ctx.stroke();
+    ctx.fillStyle = "#34d399";
+    ctx.textAlign = "right";
+    ctx.fillText("▼ MLP: Thinks per token along C (+Δ_mlp)", 1190, 30);
+
+    // Draw 6 Block Frames
+    for (var i = 0; i < blockLayouts.length; i++) {
+      var b = blockLayouts[i];
+      var isSel = resState.selectedBlock === b.index;
+      var isHov = resState.hoveredBlock === b.index;
+
+      roundRectPath(ctx, b.x, b.y, b.w, b.h, 12);
+      ctx.fillStyle = isSel ? "rgba(30, 41, 59, 0.72)" : isHov ? "rgba(30, 41, 59, 0.5)" : "rgba(15, 23, 42, 0.56)";
+      ctx.fill();
+      ctx.strokeStyle = isSel ? "rgba(56, 189, 248, 0.85)" : isHov ? "rgba(148, 163, 184, 0.6)" : "rgba(51, 65, 85, 0.75)";
+      ctx.lineWidth = isSel ? 2 : 1.2;
+      ctx.stroke();
+
+      // Block Header Label
+      ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = isSel ? "#38bdf8" : "#94a3b8";
+      ctx.textAlign = "left";
+      ctx.fillText("BLOCK " + b.index, b.x + 10, b.y + 16);
+
+      ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#64748b";
+      ctx.textAlign = "right";
+      ctx.fillText("l=" + b.index, b.x + b.w - 10, b.y + 16);
+    }
+
+    // Draw Residual Stream Highway (central bus)
+    var busStartX = embedBox.x + embedBox.w;
+    var busEndX = finalNormBox.x;
+
+    // Outer bus aura when ON
+    if (resState.animHighwayGlow > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = resState.animHighwayGlow;
+      var busGrad = ctx.createLinearGradient(busStartX, BUS_Y, busEndX, BUS_Y);
+      if (isFwd) {
+        busGrad.addColorStop(0, "rgba(56, 189, 248, 0.25)");
+        busGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.25)");
+        busGrad.addColorStop(1, "rgba(251, 191, 36, 0.28)");
+      } else {
+        busGrad.addColorStop(0, "rgba(52, 211, 153, 0.30)");
+        busGrad.addColorStop(1, "rgba(56, 189, 248, 0.30)");
+      }
+      ctx.strokeStyle = busGrad;
+      ctx.lineWidth = 18;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(busStartX, BUS_Y);
+      ctx.lineTo(busEndX, BUS_Y);
+      ctx.stroke();
+
+      // Crisp inner bus highway line
+      var coreGrad = ctx.createLinearGradient(busStartX, BUS_Y, busEndX, BUS_Y);
+      coreGrad.addColorStop(0, isFwd ? "#38bdf8" : "#34d399");
+      coreGrad.addColorStop(1, isFwd ? "#fbbf24" : "#38bdf8");
+      ctx.strokeStyle = coreGrad;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(busStartX, BUS_Y);
+      ctx.lineTo(busEndX, BUS_Y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Inter-block segments & cut skip segments when OFF
+    if (!on) {
+      // Draw severed dashed red skip wires inside each block
+      ctx.save();
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.42)";
+      ctx.lineWidth = 2;
+      for (var bi = 0; bi < blockLayouts.length; bi++) {
+        var blk = blockLayouts[bi];
+        ctx.beginPath();
+        ctx.moveTo(blk.attnTapX, BUS_Y);
+        ctx.lineTo(blk.attnAddX, BUS_Y);
+        ctx.moveTo(blk.mlpTapX, BUS_Y);
+        ctx.lineTo(blk.mlpAddX, BUS_Y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Solid connector segments between blocks & between attn/mlp inside block
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.65)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(busStartX, BUS_Y);
+      ctx.lineTo(blockLayouts[0].attnTapX, BUS_Y);
+      for (var cj = 0; cj < blockLayouts.length; cj++) {
+        var cb = blockLayouts[cj];
+        ctx.moveTo(cb.attnAddX, BUS_Y);
+        ctx.lineTo(cb.mlpTapX, BUS_Y);
+        var nextX = cj < blockLayouts.length - 1 ? blockLayouts[cj + 1].attnTapX : busEndX;
+        ctx.moveTo(cb.mlpAddX, BUS_Y);
+        ctx.lineTo(nextX, BUS_Y);
+      }
+      ctx.stroke();
+    }
+
+    // Final Norm -> LM Head connector
+    ctx.strokeStyle = on ? "#38bdf8" : "#fb7185";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(finalNormBox.x + finalNormBox.w, BUS_Y);
+    ctx.lineTo(lmHeadBox.x, BUS_Y);
+    ctx.stroke();
+
+    // Residual Stream label watermark along bus
+    ctx.font = "700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = on ? "rgba(241, 245, 249, 0.72)" : "rgba(251, 113, 133, 0.65)";
+    ctx.textAlign = "center";
+    ctx.fillText(on ? "RESIDUAL STREAM · INFORMATION BUS / SCRATCHPAD" : "SKIP HIGHWAY SEVERED · SERIAL BOTTLENECK", 585, BUS_Y - 14);
+
+    // Draw Sub-blocks (Attn & MLP), Wires, and + / ✕ Junction Nodes
+    for (var k = 0; k < blockLayouts.length; k++) {
+      var bl = blockLayouts[k];
+      var ab = bl.attnBox;
+      var mb = bl.mlpBox;
+
+      // Attention branch wires
+      ctx.strokeStyle = on ? "rgba(56, 189, 248, 0.72)" : "rgba(251, 113, 133, 0.75)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bl.attnTapX, BUS_Y);
+      ctx.lineTo(bl.attnTapX, ab.y + ab.h);
+      ctx.moveTo(bl.attnAddX, ab.y + ab.h);
+      ctx.lineTo(bl.attnAddX, BUS_Y);
+      ctx.stroke();
+
+      // MLP branch wires
+      ctx.strokeStyle = on ? "rgba(52, 211, 153, 0.72)" : "rgba(251, 113, 133, 0.75)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bl.mlpTapX, BUS_Y);
+      ctx.lineTo(bl.mlpTapX, mb.y);
+      ctx.moveTo(bl.mlpAddX, mb.y);
+      ctx.lineTo(bl.mlpAddX, BUS_Y);
+      ctx.stroke();
+
+      // Attention Box
+      roundRectPath(ctx, ab.x, ab.y, ab.w, ab.h, 8);
+      ctx.fillStyle = "rgba(14, 42, 66, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.68)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Pre-Norm strip inside Attn
+      roundRectPath(ctx, ab.x + 5, ab.y + 5, ab.w - 10, 15, 4);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fill();
+      ctx.font = "600 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#94a3b8";
+      ctx.textAlign = "center";
+      ctx.fillText("Pre-Norm", ab.x + ab.w * 0.5, ab.y + 13);
+
+      ctx.font = "700 12px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText("Attn", ab.x + ab.w * 0.5, ab.y + 36);
+      ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText("across T", ab.x + ab.w * 0.5, ab.y + 53);
+
+      // + Δ_attn label
+      ctx.font = "700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = on ? "#38bdf8" : "rgba(251,113,133,0.7)";
+      ctx.textAlign = "left";
+      ctx.fillText(on ? "+Δ_attn" : "Attn", bl.attnAddX + 5, ab.y + ab.h + 15);
+
+      // MLP Box
+      roundRectPath(ctx, mb.x, mb.y, mb.w, mb.h, 8);
+      ctx.fillStyle = "rgba(12, 45, 41, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.68)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      roundRectPath(ctx, mb.x + 5, mb.y + 5, mb.w - 10, 15, 4);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fill();
+      ctx.font = "600 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#94a3b8";
+      ctx.textAlign = "center";
+      ctx.fillText("Pre-Norm", mb.x + mb.w * 0.5, mb.y + 13);
+
+      ctx.font = "700 12px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillStyle = "#34d399";
+      ctx.fillText("MLP", mb.x + mb.w * 0.5, mb.y + 36);
+      ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#a7f3d0";
+      ctx.fillText("along C", mb.x + mb.w * 0.5, mb.y + 53);
+
+      // + Δ_mlp label
+      ctx.font = "700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = on ? "#34d399" : "rgba(251,113,133,0.7)";
+      ctx.textAlign = "right";
+      ctx.fillText(on ? "+Δ_mlp" : "MLP", bl.mlpAddX - 6, mb.y - 12);
+
+      // Junction Nodes (+ when ON, ✕ when OFF)
+      var junctions = [
+        { x: bl.attnAddX, color: "#38bdf8" },
+        { x: bl.mlpAddX, color: "#34d399" }
+      ];
+      for (var j = 0; j < junctions.length; j++) {
+        var jx = junctions[j].x;
+        ctx.beginPath();
+        ctx.arc(jx, BUS_Y, 10, 0, Math.PI * 2);
+        ctx.fillStyle = on ? "#0f172a" : "#271019";
+        ctx.fill();
+        ctx.strokeStyle = on ? junctions[j].color : "#fb7185";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = "800 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = on ? "#f8fafc" : "#fb7185";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(on ? "+" : "×", jx, BUS_Y + 0.5);
+      }
+
+      // Tap dots
+      ctx.fillStyle = on ? "#cbd5e1" : "#fb7185";
+      ctx.beginPath();
+      ctx.arc(bl.attnTapX, BUS_Y, 3.2, 0, Math.PI * 2);
+      ctx.arc(bl.mlpTapX, BUS_Y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw Endpoint Boxes: Embed, Final Norm, LM Head
+    function drawEndpoint(box, topTxt, botTxt, accent) {
+      roundRectPath(ctx, box.x, box.y, box.w, box.h, 10);
+      ctx.fillStyle = "#162033";
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.font = "700 12px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillStyle = "#f1f5f9";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(topTxt, box.x + box.w * 0.5, box.y + box.h * 0.4);
+
+      ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = accent;
+      ctx.fillText(botTxt, box.x + box.w * 0.5, box.y + box.h * 0.66);
+    }
+
+    drawEndpoint(embedBox, "Embed", "x₀ (T,C)", "#38bdf8");
+    drawEndpoint(finalNormBox, "Final", "Norm", "#cbd5e1");
+    drawEndpoint(lmHeadBox, "LM", isFwd ? "Logits" : "∇ Loss", isFwd ? "#fbbf24" : "#34d399");
+
+    // Direction arrows along the top of the bus
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = isFwd ? "rgba(56, 189, 248, 0.7)" : "rgba(52, 211, 153, 0.85)";
+    ctx.textAlign = "center";
+    var dirArrow = isFwd ? "⟶" : "⟵";
+    for (var da = 0; da < 5; da++) {
+      var gapX = blockLayouts[da].x + blockLayouts[da].w + 5;
+      ctx.fillText(dirArrow, gapX, BUS_Y + 18);
+    }
+
+    // -----------------------------------------------------------------------
+    // Animate 60fps Particles
+    // -----------------------------------------------------------------------
+    if (on) {
+      // Main highway particles cruise cleanly without shrinking!
+      for (var mp = 0; mp < mainParticles.length; mp++) {
+        var p = mainParticles[mp];
+        p.u = (p.u + dt * p.speed) % 1;
+        var posFrac = isFwd ? p.u : (1 - p.u);
+        var px = lerp(busStartX, lmHeadBox.x, posFrac);
+        var py = BUS_Y + Math.sin(t * 4 + p.phase) * 1.4;
+        var pColor = isFwd
+          ? (posFrac < 0.35 ? "#38bdf8" : posFrac < 0.72 ? "#34d399" : "#fbbf24")
+          : "#34d399";
+        drawGlowDot(ctx, px, py, 4.4, pColor, 0.95);
+      }
+
+      // Branch particles zip through Attn (cyan) and MLP (emerald)
+      for (var bp = 0; bp < branchParticles.length; bp++) {
+        var bpt = branchParticles[bp];
+        var prevU = bpt.u;
+        bpt.u = (bpt.u + dt * bpt.speed) % 1;
+        var blkL = blockLayouts[bpt.blockIdx];
+        var pts;
+        var col;
+        if (bpt.kind === "attn") {
+          var ay = blkL.attnBox.y + blkL.attnBox.h * 0.5;
+          pts = [
+            [blkL.attnTapX, BUS_Y],
+            [blkL.attnTapX, ay],
+            [blkL.attnAddX, ay],
+            [blkL.attnAddX, BUS_Y]
+          ];
+          col = "#38bdf8";
+        } else {
+          var my = blkL.mlpBox.y + blkL.mlpBox.h * 0.5;
+          pts = [
+            [blkL.mlpTapX, BUS_Y],
+            [blkL.mlpTapX, my],
+            [blkL.mlpAddX, my],
+            [blkL.mlpAddX, BUS_Y]
+          ];
+          col = "#34d399";
+        }
+        var sampleU = isFwd ? bpt.u : (1 - bpt.u);
+        var loc = samplePolyline(pts, sampleU);
+        drawGlowDot(ctx, loc.x, loc.y, 3.0, col, 0.85);
+
+        // Spawn subtle ripple when merging back onto bus
+        if (bpt.u < prevU) {
+          addRipples.push({
+            x: isFwd ? (bpt.kind === "attn" ? blkL.attnAddX : blkL.mlpAddX)
+                     : (bpt.kind === "attn" ? blkL.attnTapX : blkL.mlpTapX),
+            y: BUS_Y,
+            r: 8,
+            alpha: 0.75,
+            color: col
+          });
+        }
+      }
+    } else {
+      // Residuals OFF: particles forced through serial zigzag detour, shrinking or exploding!
+      for (var sp = 0; sp < mainParticles.length; sp++) {
+        var mp2 = mainParticles[sp];
+        mp2.u = (mp2.u + dt * mp2.speed * 0.65) % 1;
+        var frac = isFwd ? mp2.u : (1 - mp2.u);
+        var pt = samplePolyline(serialDetourPts, frac);
+        // How many blocks traversed so far (0..6)
+        var hops = mp2.u * 6;
+        var gain = Math.pow(s, hops);
+        var rad = clamp(4.2 * Math.pow(gain, 0.42), 1.3, 9.5);
+        var alpha = clamp(0.18 + 0.82 * Math.min(gain, 1.2), 0.14, 1.0);
+        var jitter = (s > 1.08 && gain > 1.5) ? Math.sin(t * 36 + sp * 2.1) * Math.min(gain * 0.7, 4.5) : 0;
+        var colOff = (s < 0.92 || s > 1.08) ? "#fb7185" : "#fbbf24";
+        drawGlowDot(ctx, pt.x + jitter, pt.y + jitter * 0.6, rad, colOff, alpha);
+      }
+    }
+
+    // Draw & update + junction ripples
+    for (var ri = addRipples.length - 1; ri >= 0; ri--) {
+      var rp = addRipples[ri];
+      rp.r += dt * 32;
+      rp.alpha -= dt * 1.9;
+      if (rp.alpha <= 0) {
+        addRipples.splice(ri, 1);
+      } else {
+        ctx.save();
+        ctx.strokeStyle = rp.color;
+        ctx.globalAlpha = rp.alpha * 0.65;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Bottom Telemetry Band: Animated Gradient Magnitude Bars
+    // -----------------------------------------------------------------------
+    var barPanelY = 424;
+    var barPanelH = 164;
+    roundRectPath(ctx, 16, barPanelY, RES_W - 32, barPanelH, 12);
+    ctx.fillStyle = "rgba(11, 17, 32, 0.88)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.8)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Panel title
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("BACKWARD GRADIENT MAGNITUDE ||∂L/∂x_l|| ACROSS DEPTH", 32, barPanelY + 20);
+
+    var rightNote = on
+      ? "Solid emerald = identity highway (1.00) · Cyan cap = branch update"
+      : (s < 0.92 ? "Exponential vanishing: s^k shrinks toward 0" : s > 1.08 ? "Exponential explosion: s^k blows up past scale" : "Near-unit slope");
+    ctx.fillStyle = on ? "#34d399" : "#fb7185";
+    ctx.textAlign = "right";
+    ctx.fillText(rightNote, RES_W - 32, barPanelY + 20);
+
+    var chartBottom = barPanelY + barPanelH - 26;
+    var chartTop = barPanelY + 42;
+    var chartH = chartBottom - chartTop;
+    // Dynamic max scale so 1.00 is clearly visible and 7.53 fits cleanly with alert highlight
+    var maxVal = (!on && s > 1.05) ? Math.max(2.2, Math.pow(s, 6) * 1.12) : 1.75;
+    var yUnit = chartBottom - (1.0 / maxVal) * chartH;
+
+    // 1.00 reference dashed line
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(30, yUnit);
+    ctx.lineTo(RES_W - 30, yUnit);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "left";
+    ctx.fillText("1.00×", 28, yUnit - 7);
+
+    // Bars aligned directly under Embed, Block 1..6, and LM Head
+    var barCols = [
+      { idx: 0, cx: embedBox.x + embedBox.w * 0.5, label: "Embed", w: 46 }
+    ];
+    for (var bc = 0; bc < blockLayouts.length; bc++) {
+      barCols.push({
+        idx: bc + 1,
+        cx: blockLayouts[bc].cx,
+        label: "Block " + (bc + 1),
+        w: 76
+      });
+    }
+    barCols.push({ idx: 7, cx: lmHeadBox.x + lmHeadBox.w * 0.5, label: "LM Loss", w: 48 });
+
+    for (var bi2 = 0; bi2 < barCols.length; bi2++) {
+      var colItem = barCols[bi2];
+      var mag = resState.animBarMags[colItem.idx];
+      var barH = clamp((mag / maxVal) * chartH, 3, chartH);
+      var bx2 = colItem.cx - colItem.w * 0.5;
+      var by2 = chartBottom - barH;
+      var isSelectedBar = colItem.idx === resState.selectedBlock;
+
+      // Bar background track
+      roundRectPath(ctx, bx2, chartTop, colItem.w, chartH, 6);
+      ctx.fillStyle = "rgba(30, 41, 59, 0.45)";
+      ctx.fill();
+
+      if (colItem.idx === 7) {
+        // LM Head Loss anchor = 1.000
+        roundRectPath(ctx, bx2, by2, colItem.w, barH, 5);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.72)";
+        ctx.fill();
+      } else if (on) {
+        // Split bar: solid 1.00 highway floor in emerald + branch cap in cyan
+        var floorH = clamp((1.0 / maxVal) * chartH, 3, chartH);
+        var floorY = chartBottom - floorH;
+        roundRectPath(ctx, bx2, by2, colItem.w, barH, 5);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.82)";
+        ctx.fill();
+
+        roundRectPath(ctx, bx2, floorY, colItem.w, floorH, 5);
+        var emGrad = ctx.createLinearGradient(bx2, floorY, bx2, chartBottom);
+        emGrad.addColorStop(0, "#34d399");
+        emGrad.addColorStop(1, "rgba(16, 185, 129, 0.55)");
+        ctx.fillStyle = emGrad;
+        ctx.fill();
+      } else {
+        // Residuals OFF: rose red for vanishing/exploding, amber near 1.0
+        var isDanger = s < 0.92 || s > 1.08;
+        roundRectPath(ctx, bx2, by2, colItem.w, barH, 5);
+        var dangerGrad = ctx.createLinearGradient(bx2, by2, bx2, chartBottom);
+        if (isDanger) {
+          dangerGrad.addColorStop(0, "#fb7185");
+          dangerGrad.addColorStop(1, "rgba(225, 29, 72, 0.45)");
+        } else {
+          dangerGrad.addColorStop(0, "#fbbf24");
+          dangerGrad.addColorStop(1, "rgba(217, 119, 6, 0.45)");
+        }
+        ctx.fillStyle = dangerGrad;
+        ctx.fill();
+      }
+
+      if (isSelectedBar) {
+        roundRectPath(ctx, bx2 - 2, chartTop - 2, colItem.w + 4, chartH + 4, 7);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Numeric label above bar
+      var magTxt = mag >= 10 ? mag.toFixed(1) : mag >= 2 ? mag.toFixed(2) : mag.toFixed(3);
+      ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = colItem.idx === 7 ? "#38bdf8" : (on ? "#ecfdf5" : (s < 0.92 || s > 1.08) ? "#fda4af" : "#fde68a");
+      ctx.textAlign = "center";
+      ctx.fillText(magTxt, colItem.cx, Math.max(chartTop + 10, by2 - 8));
+
+      // X label
+      ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = isSelectedBar ? "#38bdf8" : "#94a3b8";
+      ctx.fillText(colItem.label, colItem.cx, chartBottom + 14);
+    }
+  }
+
+  // =========================================================================
+  // TAB 2: ROPE — ROTARY POSITIONAL EMBEDDINGS (MILESTONE 4)
+  // =========================================================================
+  var CLOCK_W = 1200;
+  var CLOCK_H = 390;
+  var PLOT_W = 1200;
+  var PLOT_H = 275;
+
+  var ropeClocksCanvas = document.getElementById("ropeClocksCanvas");
+  var ropePlotCanvas = document.getElementById("ropePlotCanvas");
+
+  var sliderM = document.getElementById("sliderM");
+  var sliderN = document.getElementById("sliderN");
+  var sliderShift = document.getElementById("sliderShift");
+  var mValLabel = document.getElementById("mValLabel");
+  var nValLabel = document.getElementById("nValLabel");
+  var shiftValLabel = document.getElementById("shiftValLabel");
+  var btnPlayShift = document.getElementById("btnPlayShift");
+  var btnToggleOffset = document.getElementById("btnToggleOffset");
+  var btnResetRope = document.getElementById("btnResetRope");
+
+  var teleM = document.getElementById("teleM");
+  var teleN = document.getElementById("teleN");
+  var teleRelDist = document.getElementById("teleRelDist");
+  var teleRelFoot = document.getElementById("teleRelFoot");
+  var teleDot = document.getElementById("teleDot");
+  var teleDotDrift = document.getElementById("teleDotDrift");
+  var telePairs = document.getElementById("telePairs");
+  var invariantBadge = document.getElementById("invariantBadge");
+
+  var ROPE_PLANES = [
+    { name: "Pair (d₀, d₁)", speedTag: "Fast",   theta: 1.00, axisX: "d₀", axisY: "d₁", accent: "#38bdf8", phiQ: 0.25, phiKAligned: 0.25, phiKOffset: -0.35 },
+    { name: "Pair (d₂, d₃)", speedTag: "Medium", theta: 0.35, axisX: "d₂", axisY: "d₃", accent: "#34d399", phiQ: 0.55, phiKAligned: 0.55, phiKOffset: 0.15 },
+    { name: "Pair (d₄, d₅)", speedTag: "Slow",   theta: 0.10, axisX: "d₄", axisY: "d₅", accent: "#fbbf24", phiQ: 0.15, phiKAligned: 0.15, phiKOffset: 0.65 }
+  ];
+
+  // 16 geometric frequency pairs spanning [0.10, 1.00] to illustrate the multi-frequency long-term decay envelope
+  var ENVELOPE_THETAS = [];
+  (function buildEnvelopeThetas() {
+    var N = 24;
+    for (var i = 0; i < N; i++) {
+      ENVELOPE_THETAS.push(1.0 * Math.pow(0.08, i / (N - 1)));
+    }
+  })();
+
+  var ropeState = {
+    mBase: 7,
+    nBase: 3,
+    shift: 0.0,
+    playing: false,
+    offsetMode: false, // false => phi_q = phi_k (pure Δα = (m-n)·θ_k); true => distinct content angles
+    pulsePhase: 0,
+    // Store short angular trails for each clock when spinning
+    trailsQ: [[], [], []],
+    trailsK: [[], [], []],
+    lastShiftForTrail: 0
+  };
+
+  function wrapAnglePi(a) {
+    var r = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    return r;
+  }
+
+  function rotate2D(x, y, angle) {
+    var c = Math.cos(angle);
+    var s = Math.sin(angle);
+    return {
+      x: x * c - y * s,
+      y: x * s + y * c
+    };
+  }
+
+  function computeRoPE(m, n) {
+    var pairResults = [];
+    var totalDot = 0;
+    for (var k = 0; k < ROPE_PLANES.length; k++) {
+      var pl = ROPE_PLANES[k];
+      var phiQ = pl.phiQ;
+      var phiK = ropeState.offsetMode ? pl.phiKOffset : pl.phiKAligned;
+      // Unrotated unit vectors in 2D plane
+      var q0x = Math.cos(phiQ);
+      var q0y = Math.sin(phiQ);
+      var k0x = Math.cos(phiK);
+      var k0y = Math.sin(phiK);
+
+      // Apply exact 2D RoPE rotation matrices R(m*theta_k) and R(n*theta_k)
+      var qRot = rotate2D(q0x, q0y, m * pl.theta);
+      var kRot = rotate2D(k0x, k0y, n * pl.theta);
+
+      // Compute exact 2D dot product directly from rotated Cartesian coordinates!
+      var dot = qRot.x * kRot.x + qRot.y * kRot.y;
+      totalDot += dot;
+
+      pairResults.push({
+        plane: pl,
+        phiQ: phiQ,
+        phiK: phiK,
+        angleQ: phiQ + m * pl.theta,
+        angleK: phiK + n * pl.theta,
+        deltaAlphaExact: (m - n) * pl.theta,
+        qRot: qRot,
+        kRot: kRot,
+        dot: dot
+      });
+    }
+    return {
+      m: m,
+      n: n,
+      rel: m - n,
+      pairs: pairResults,
+      totalDot: totalDot
+    };
+  }
+
+  function updateRopeTelemetry() {
+    var m = ropeState.mBase + ropeState.shift;
+    var n = ropeState.nBase + ropeState.shift;
+    var res = computeRoPE(m, n);
+    var baseRes = computeRoPE(ropeState.mBase, ropeState.nBase);
+    var drift = Math.abs(res.totalDot - baseRes.totalDot);
+
+    mValLabel.textContent = "m = " + m.toFixed(2);
+    nValLabel.textContent = "n = " + n.toFixed(2);
+    shiftValLabel.textContent = "+" + ropeState.shift.toFixed(2);
+
+    teleM.textContent = m.toFixed(2);
+    teleN.textContent = n.toFixed(2);
+    var relInt = Math.round(res.rel);
+    teleRelDist.textContent = (relInt >= 0 ? "+" : "") + relInt;
+    teleRelFoot.textContent = ropeState.playing
+      ? "Spinning both arrows — distance locked!"
+      : "Unchanged under simultaneous shift (+Δ)";
+
+    teleDot.textContent = formatSigned(res.totalDot, 4);
+    teleDotDrift.textContent = "RoPE(q,m)·RoPE(k,n) · drift " + drift.toFixed(6);
+
+    telePairs.innerHTML =
+      "<span style=\"color: var(--cyan);\">" + formatSigned(res.pairs[0].dot, 3) + "</span> + " +
+      "<span style=\"color: var(--emerald);\">" + formatSigned(res.pairs[1].dot, 3) + "</span> + " +
+      "<span style=\"color: var(--amber);\">" + formatSigned(res.pairs[2].dot, 3) + "</span>";
+
+    btnPlayShift.textContent = ropeState.playing ? "⏸ Pause Shift Animation" : "▶ Play Simultaneous Shift";
+    btnPlayShift.classList.toggle("playing", ropeState.playing);
+
+    btnToggleOffset.textContent = ropeState.offsetMode
+      ? "Content: Offset (φ_q ≠ φ_k)"
+      : "Content: Aligned (φ_q = φ_k)";
+    invariantBadge.textContent = ropeState.playing ? "100% FROZEN!" : "INVARIANT!";
+  }
+
+  function clearRopeTrails() {
+    ropeState.trailsQ = [[], [], []];
+    ropeState.trailsK = [[], [], []];
+  }
+
+  sliderM.addEventListener("input", function () {
+    ropeState.mBase = parseInt(sliderM.value, 10);
+    clearRopeTrails();
+    updateRopeTelemetry();
+  });
+  sliderN.addEventListener("input", function () {
+    ropeState.nBase = parseInt(sliderN.value, 10);
+    clearRopeTrails();
+    updateRopeTelemetry();
+  });
+  sliderShift.addEventListener("input", function () {
+    ropeState.shift = parseFloat(sliderShift.value);
+    updateRopeTelemetry();
+  });
+  btnPlayShift.addEventListener("click", function () {
+    ropeState.playing = !ropeState.playing;
+    updateRopeTelemetry();
+  });
+  btnToggleOffset.addEventListener("click", function () {
+    ropeState.offsetMode = !ropeState.offsetMode;
+    clearRopeTrails();
+    updateRopeTelemetry();
+  });
+  btnResetRope.addEventListener("click", function () {
+    ropeState.playing = false;
+    ropeState.mBase = 7;
+    ropeState.nBase = 3;
+    ropeState.shift = 0;
+    ropeState.offsetMode = false;
+    sliderM.value = "7";
+    sliderN.value = "3";
+    sliderShift.value = "0";
+    clearRopeTrails();
+    updateRopeTelemetry();
+  });
+
+  function drawVectorArrow(ctx, cx, cy, angle, radius, color, label) {
+    // Standard math coordinates (y up => screen y = cy - sin(angle)*r)
+    var ex = cx + Math.cos(angle) * radius;
+    var ey = cy - Math.sin(angle) * radius;
+
+    // Glow line
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    // Arrowhead
+    var headLen = 12;
+    var screenAngle = Math.atan2(ey - cy, ex - cx);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - headLen * Math.cos(screenAngle - 0.36), ey - headLen * Math.sin(screenAngle - 0.36));
+    ctx.lineTo(ex - headLen * Math.cos(screenAngle + 0.36), ey - headLen * Math.sin(screenAngle + 0.36));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Tip badge
+    var lx = cx + Math.cos(angle) * (radius + 17);
+    var ly = cy - Math.sin(angle) * (radius + 17);
+    ctx.font = "800 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, lx, ly);
+  }
+
+  function renderRopeClocks(dt) {
+    var ctx = setupCanvasHiDPI(ropeClocksCanvas, CLOCK_W, CLOCK_H);
+    if (!ctx) return;
+
+    var m = ropeState.mBase + ropeState.shift;
+    var n = ropeState.nBase + ropeState.shift;
+    var res = computeRoPE(m, n);
+
+    // Record motion trails when shift moves
+    if (Math.abs(ropeState.shift - ropeState.lastShiftForTrail) > 0.001) {
+      for (var ti = 0; ti < 3; ti++) {
+        ropeState.trailsQ[ti].push(res.pairs[ti].angleQ);
+        ropeState.trailsK[ti].push(res.pairs[ti].angleK);
+        if (ropeState.trailsQ[ti].length > 26) ropeState.trailsQ[ti].shift();
+        if (ropeState.trailsK[ti].length > 26) ropeState.trailsK[ti].shift();
+      }
+      ropeState.lastShiftForTrail = ropeState.shift;
+    } else if (!ropeState.playing) {
+      // Gently decay trails when stopped
+      for (var td = 0; td < 3; td++) {
+        if (ropeState.trailsQ[td].length > 0 && Math.random() < dt * 14) {
+          ropeState.trailsQ[td].shift();
+          ropeState.trailsK[td].shift();
+        }
+      }
+    }
+
+    ctx.clearRect(0, 0, CLOCK_W, CLOCK_H);
+
+    var panelW = 376;
+    var gap = 18;
+    var startX = (CLOCK_W - (panelW * 3 + gap * 2)) * 0.5;
+    var R = 98;
+    var cy = 182;
+
+    for (var k = 0; k < 3; k++) {
+      var pr = res.pairs[k];
+      var pl = pr.plane;
+      var px = startX + k * (panelW + gap);
+      var cx = px + panelW * 0.5;
+
+      // Card container
+      roundRectPath(ctx, px, 14, panelW, CLOCK_H - 28, 14);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Header row inside each clock card
+      ctx.font = "700 13px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillStyle = "#f1f5f9";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(pl.name, px + 16, 36);
+
+      // Speed pill
+      var speedStr = pl.speedTag + " · θ" + k + " = " + pl.theta.toFixed(2) + " rad/pos";
+      roundRectPath(ctx, px + panelW - 190, 24, 176, 24, 12);
+      ctx.fillStyle = "rgba(30, 41, 59, 0.92)";
+      ctx.fill();
+      ctx.strokeStyle = pl.accent;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.font = "700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = pl.accent;
+      ctx.textAlign = "center";
+      ctx.fillText(speedStr, px + panelW - 102, 36);
+
+      // Clock Face Dial
+      var dialGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R + 8);
+      dialGrad.addColorStop(0, "#15233c");
+      dialGrad.addColorStop(0.85, "#0b1222");
+      dialGrad.addColorStop(1, "#070c17");
+      ctx.beginPath();
+      ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
+      ctx.fillStyle = dialGrad;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(71, 85, 105, 0.72)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Concentric polar rings
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+      ctx.lineWidth = 1;
+      for (var rg = 1; rg <= 3; rg++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * (rg / 3), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Crosshairs
+      ctx.beginPath();
+      ctx.moveTo(cx - R - 4, cy);
+      ctx.lineTo(cx + R + 4, cy);
+      ctx.moveTo(cx, cy - R - 4);
+      ctx.lineTo(cx, cy + R + 4);
+      ctx.stroke();
+
+      // Precision degree ticks around perimeter
+      for (var tk = 0; tk < 24; tk++) {
+        var ang = (tk / 24) * Math.PI * 2;
+        var isMajor = tk % 3 === 0;
+        var rIn = R + (isMajor ? -4 : 0);
+        var rOut = R + 5;
+        ctx.strokeStyle = isMajor ? "rgba(148, 163, 184, 0.65)" : "rgba(71, 85, 105, 0.5)";
+        ctx.lineWidth = isMajor ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rIn, cy - Math.sin(ang) * rIn);
+        ctx.lineTo(cx + Math.cos(ang) * rOut, cy - Math.sin(ang) * rOut);
+        ctx.stroke();
+      }
+
+      // Axis labels
+      ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillStyle = "#64748b";
+      ctx.textAlign = "center";
+      ctx.fillText("+" + pl.axisX, cx + R + 20, cy);
+      ctx.fillText("+" + pl.axisY, cx, cy - R - 15);
+
+      // Subtle dashed base angle reference (pos = 0)
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(pr.phiQ) * R, cy - Math.sin(pr.phiQ) * R);
+      ctx.stroke();
+      ctx.restore();
+
+      // Glowing shaded relative angle wedge between k and q (shortest signed arc so wedge stays crisp & rigid!)
+      var diffWrapped = wrapAnglePi(pr.angleQ - pr.angleK);
+      // Note: canvas arc angles go clockwise (+y down), math angles go CCW (+y up), so screenAngle = -mathAngle
+      var startScreen = -pr.angleK;
+      var endScreen = -(pr.angleK + diffWrapped);
+      var anticlockwise = diffWrapped > 0; // CCW in math => anticlockwise=true in canvas
+
+      if (Math.abs(diffWrapped) > 0.005) {
+        ctx.save();
+        var wedgeGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, R * 0.85);
+        wedgeGrad.addColorStop(0, "rgba(52, 211, 153, 0.34)");
+        wedgeGrad.addColorStop(1, "rgba(56, 189, 248, 0.14)");
+        ctx.fillStyle = wedgeGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, R * 0.78, startScreen, endScreen, anticlockwise);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing arc border
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = "#34d399";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * 0.78, startScreen, endScreen, anticlockwise);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw motion trails
+      var tQ = ropeState.trailsQ[k];
+      var tK = ropeState.trailsK[k];
+      for (var tr = 0; tr < tQ.length; tr++) {
+        var frac = (tr + 1) / tQ.length;
+        ctx.fillStyle = "rgba(56, 189, 248, " + (frac * 0.36).toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(tQ[tr]) * (R * 0.9), cy - Math.sin(tQ[tr]) * (R * 0.9), 2.2 * frac, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(251, 191, 36, " + (frac * 0.36).toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(tK[tr]) * (R * 0.9), cy - Math.sin(tK[tr]) * (R * 0.9), 2.2 * frac, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Key vector k (amber) & Query vector q (cyan)
+      drawVectorArrow(ctx, cx, cy, pr.angleK, R * 0.90, "#fbbf24", "k");
+      drawVectorArrow(ctx, cx, cy, pr.angleQ, R * 0.90, "#38bdf8", "q");
+
+      // Center pivot jewel
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fill();
+
+      // Floating Δα label along bisector of the relative angle wedge
+      var midAngle = pr.angleK + diffWrapped * 0.5;
+      var labelR = Math.abs(diffWrapped) < 0.45 ? R * 0.50 : R * 0.52;
+      var dlx = cx + Math.cos(midAngle) * labelR;
+      var dly = cy - Math.sin(midAngle) * labelR;
+      var deltaStr = ropeState.offsetMode
+        ? "Δα=" + wrapAnglePi(pr.angleQ - pr.angleK).toFixed(2) + "r"
+        : "Δα=" + pr.deltaAlphaExact.toFixed(2) + "r";
+      ctx.font = "700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      var tw = ctx.measureText(deltaStr).width + 12;
+      roundRectPath(ctx, dlx - tw * 0.5, dly - 10, tw, 20, 6);
+      ctx.fillStyle = "rgba(11, 17, 32, 0.90)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.7)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#34d399";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(deltaStr, dlx, dly);
+
+      // Footer readouts inside clock card
+      var footY1 = 315;
+      var footY2 = 342;
+      ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText("q'=(" + formatSigned(pr.qRot.x, 2) + "," + formatSigned(pr.qRot.y, 2) + ")", px + 14, footY1);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText("k'=(" + formatSigned(pr.kRot.x, 2) + "," + formatSigned(pr.kRot.y, 2) + ")", px + panelW - 14, footY1);
+
+      // Pair dot product bar (invariant!)
+      roundRectPath(ctx, px + 14, footY2 - 12, panelW - 28, 26, 7);
+      ctx.fillStyle = "rgba(52, 211, 153, 0.10)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText("Δα = (m−n)·θ" + k + " = " + pr.deltaAlphaExact.toFixed(2) + " rad", px + 24, footY2 + 1);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#34d399";
+      ctx.fillText("q'·k' = " + formatSigned(pr.dot, 4), px + panelW - 24, footY2 + 1);
+    }
+  }
+
+  function evalThreePairDot(dist, sign) {
+    var sgn = sign === undefined ? 1 : sign;
+    var sum = 0;
+    for (var k = 0; k < ROPE_PLANES.length; k++) {
+      var pl = ROPE_PLANES[k];
+      var baseDiff = ropeState.offsetMode ? (pl.phiQ - pl.phiKOffset) : 0;
+      sum += Math.cos(baseDiff + sgn * dist * pl.theta);
+    }
+    return sum;
+  }
+
+  function evalEnvelopeDot(dist) {
+    var sum = 0;
+    for (var i = 0; i < ENVELOPE_THETAS.length; i++) {
+      sum += Math.cos(dist * ENVELOPE_THETAS[i]);
+    }
+    // Scale to match 3-pair peak of 3.0 at dist = 0
+    return 3.0 * (sum / ENVELOPE_THETAS.length);
+  }
+
+  function renderRopePlot(dt) {
+    var ctx = setupCanvasHiDPI(ropePlotCanvas, PLOT_W, PLOT_H);
+    if (!ctx) return;
+
+    ropeState.pulsePhase += dt * 3.5;
+    ctx.clearRect(0, 0, PLOT_W, PLOT_H);
+
+    var padL = 62;
+    var padR = 30;
+    var padT = 26;
+    var padB = 42;
+    var plotW = PLOT_W - padL - padR;
+    var plotH = PLOT_H - padT - padB;
+
+    var xMin = 0;
+    var xMax = 30;
+    var yMin = -2.2;
+    var yMax = 3.4;
+
+    function toX(d) { return padL + ((d - xMin) / (xMax - xMin)) * plotW; }
+    function toY(v) { return padT + (1 - (v - yMin) / (yMax - yMin)) * plotH; }
+
+    // Gridlines Y
+    var yTicks = [-2, -1, 0, 1, 2, 3];
+    ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    for (var yi = 0; yi < yTicks.length; yi++) {
+      var yv = yTicks[yi];
+      var sy = toY(yv);
+      ctx.strokeStyle = yv === 0 ? "rgba(148, 163, 184, 0.45)" : "rgba(51, 65, 85, 0.4)";
+      ctx.lineWidth = yv === 0 ? 1.4 : 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, sy);
+      ctx.lineTo(padL + plotW, sy);
+      ctx.stroke();
+
+      ctx.fillStyle = yv === 0 ? "#cbd5e1" : "#64748b";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText((yv > 0 ? "+" : "") + yv.toFixed(1), padL - 10, sy);
+    }
+
+    // Gridlines X
+    for (var xv = 0; xv <= 30; xv += 5) {
+      var sx = toX(xv);
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, padT);
+      ctx.lineTo(sx, padT + plotH);
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(String(xv), sx, padT + plotH + 8);
+    }
+
+    // Axis Titles
+    ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "center";
+    ctx.fillText("Relative Distance  |m − n|  (tokens)", padL + plotW * 0.5, PLOT_H - 14);
+
+    ctx.save();
+    ctx.translate(18, padT + plotH * 0.5);
+    ctx.rotate(-Math.PI * 0.5);
+    ctx.fillText("Dot Product", 0, 0);
+    ctx.restore();
+
+    // 1. Multi-Frequency Long-Term Decay Envelope (24 geometric frequencies)
+    var steps = 240;
+    ctx.beginPath();
+    ctx.moveTo(toX(0), toY(0));
+    for (var i = 0; i <= steps; i++) {
+      var d = (i / steps) * xMax;
+      ctx.lineTo(toX(d), toY(evalEnvelopeDot(d)));
+    }
+    ctx.lineTo(toX(xMax), toY(0));
+    ctx.closePath();
+    var envFill = ctx.createLinearGradient(0, toY(3), 0, toY(-1));
+    envFill.addColorStop(0, "rgba(52, 211, 153, 0.24)");
+    envFill.addColorStop(1, "rgba(52, 211, 153, 0.02)");
+    ctx.fillStyle = envFill;
+    ctx.fill();
+
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (var j = 0; j <= steps; j++) {
+      var d2 = (j / steps) * xMax;
+      var ex = toX(d2);
+      var ey = toY(evalEnvelopeDot(d2));
+      if (j === 0) ctx.moveTo(ex, ey);
+      else ctx.lineTo(ex, ey);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Exact 3-Pair 6D RoPE Dot Product Curve
+    var signedRel = ropeState.mBase - ropeState.nBase;
+    var curveSign = signedRel < 0 ? -1 : 1;
+    ctx.save();
+    ctx.shadowColor = "rgba(56, 189, 248, 0.55)";
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (var p = 0; p <= steps; p++) {
+      var d3 = (p / steps) * xMax;
+      var px2 = toX(d3);
+      var py2 = toY(evalThreePairDot(d3, curveSign));
+      if (p === 0) ctx.moveTo(px2, py2);
+      else ctx.lineTo(px2, py2);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Live Marker at current (m - n)
+    var plotDist = clamp(Math.abs(signedRel), xMin, xMax);
+    var liveDot = computeRoPE(ropeState.mBase + ropeState.shift, ropeState.nBase + ropeState.shift).totalDot;
+    var mx = toX(plotDist);
+    var my = toY(liveDot);
+
+    // Vertical crosshair
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(mx, padT);
+    ctx.lineTo(mx, padT + plotH);
+    ctx.stroke();
+    ctx.restore();
+
+    // Pulsing halo ring
+    var pulseR = 9 + Math.sin(ropeState.pulsePhase) * 3.5;
+    ctx.beginPath();
+    ctx.arc(mx, my, pulseR, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Marker dot
+    ctx.beginPath();
+    ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fill();
+    ctx.strokeStyle = "#0b1120";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Callout pill next to live marker
+    var calloutTxt = "m−n = " + (signedRel >= 0 ? "+" : "") + signedRel + "  ·  dot = " + formatSigned(liveDot, 4);
+    ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    var cw = ctx.measureText(calloutTxt).width + 18;
+    var cxBox = mx + 14 + cw > padL + plotW ? mx - 14 - cw : mx + 14;
+    var cyBox = clamp(my - 14, padT + 4, padT + plotH - 30);
+
+    roundRectPath(ctx, cxBox, cyBox, cw, 26, 7);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.75)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#fde68a";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(calloutTxt, cxBox + 9, cyBox + 13);
+
+    // Decay annotation
+    ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = "rgba(52, 211, 153, 0.85)";
+    ctx.textAlign = "right";
+    ctx.fillText("Destructive multi-frequency interference → natural long-term decay", padL + plotW - 8, padT + 14);
+  }
+
+  // =========================================================================
+  // Master 60fps Animation Loop & Resize Handling
+  // =========================================================================
+  function resizeAllCanvases() {
+    if (activeTab === "residual") {
+      renderResidualCanvas(0);
+    } else {
+      renderRopeClocks(0);
+      renderRopePlot(0);
+    }
+  }
+
+  window.addEventListener("resize", resizeAllCanvases);
+
+  var lastTime = performance.now();
+  function tick(now) {
+    var dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    if (activeTab === "residual") {
+      renderResidualCanvas(dt);
+    } else {
+      if (ropeState.playing) {
+        ropeState.shift += dt * 2.1;
+        if (ropeState.shift > 24.0) {
+          ropeState.shift -= 24.0;
+        }
+        sliderShift.value = ropeState.shift.toFixed(2);
+        updateRopeTelemetry();
+      }
+      renderRopeClocks(dt);
+      renderRopePlot(dt);
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // Initial sync & kick off 60fps loop
+  updateResUI();
+  updateRopeTelemetry();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

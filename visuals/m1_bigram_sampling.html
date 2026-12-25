@@ -1,0 +1,3657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Milestone 1: Bigram Language Model &amp; Sampling — Visual Lab</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-deep: #0b1120;
+    --card: #1e293b;
+    --card-alt: #162033;
+    --border: #334155;
+    --border-strong: #475569;
+    --text: #f1f5f9;
+    --text-dim: #cbd5e1;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.14);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 10px 30px rgba(2, 6, 23, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 12% 0%, #172554 0%, var(--bg) 38%, var(--bg-deep) 100%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 20px 20px 64px;
+  }
+
+  /* Header & Hub Link */
+  .top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .hub-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    background: rgba(15, 23, 42, 0.55);
+    transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  }
+
+  .hub-link:hover {
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+    background: var(--cyan-soft);
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .brand-kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 6px 11px;
+    border-radius: 999px;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+
+  /* Tab Bar */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 6px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 22px;
+    position: sticky;
+    top: 10px;
+    z-index: 30;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 24px rgba(2, 6, 23, 0.35);
+  }
+
+  .tab-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 11px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    text-align: center;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    background: rgba(51, 65, 85, 0.45);
+  }
+
+  .tab-btn.active {
+    background: var(--card);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.14);
+  }
+
+  .tab-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    width: 21px;
+    height: 21px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(148, 163, 184, 0.15);
+    color: inherit;
+    flex-shrink: 0;
+  }
+
+  .tab-btn.active .tab-num {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  .tab-panel {
+    display: none;
+    animation: fadeSlide 0.22s ease;
+  }
+
+  .tab-panel.active {
+    display: block;
+  }
+
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Cards & Layout */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .card + .card {
+    margin-top: 18px;
+  }
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-desc {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .grid-2-eq {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+
+  @media (max-width: 980px) {
+    .grid-2, .grid-2-eq {
+      grid-template-columns: 1fr;
+    }
+    .tab-bar {
+      grid-template-columns: 1fr;
+      position: static;
+    }
+  }
+
+  /* Badges, Buttons, Inputs */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-deep);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .badge.cyan { color: var(--cyan); border-color: rgba(56, 189, 248, 0.4); background: var(--cyan-soft); }
+  .badge.emerald { color: var(--emerald); border-color: rgba(52, 211, 153, 0.4); background: var(--emerald-soft); }
+  .badge.amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.4); background: var(--amber-soft); }
+  .badge.rose { color: var(--rose); border-color: rgba(251, 113, 133, 0.4); background: var(--rose-soft); }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--card-alt);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 13px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    transform: translateY(-1px);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn.primary {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #e0f2fe;
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.28);
+  }
+
+  .btn.emerald {
+    background: rgba(52, 211, 153, 0.16);
+    border-color: rgba(52, 211, 153, 0.5);
+    color: #d1fae5;
+  }
+
+  .btn.emerald:hover:not(:disabled) {
+    background: rgba(52, 211, 153, 0.26);
+  }
+
+  .btn.amber {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: rgba(251, 191, 36, 0.5);
+    color: #fef3c7;
+  }
+
+  .btn.rose {
+    background: rgba(251, 113, 133, 0.15);
+    border-color: rgba(251, 113, 133, 0.48);
+    color: #ffe4e6;
+  }
+
+  .btn.sm {
+    font-size: 12px;
+    padding: 5px 10px;
+  }
+
+  .btn.active-toggle {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .segmented {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    gap: 3px;
+  }
+
+  .seg-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .seg-btn:hover {
+    color: var(--text);
+  }
+
+  .seg-btn.active {
+    background: var(--card);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  /* Controls & Sliders */
+  .control-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding: 13px 15px;
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 14px;
+  }
+
+  .slider-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 170px;
+    flex: 1 1 180px;
+  }
+
+  .slider-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .slider-val {
+    font-family: var(--mono);
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    border: 2px solid var(--bg-deep);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    transition: transform 0.12s ease;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.16);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    border: 2px solid var(--bg-deep);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+  }
+
+  .text-input {
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 10px 13px;
+    border-radius: var(--radius-sm);
+    outline: none;
+    resize: vertical;
+    min-height: 46px;
+    max-height: 92px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .text-input:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+  }
+
+  /* Canvas containers */
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .canvas-wrap canvas {
+    display: block;
+    width: 100%;
+  }
+
+  /* KPI Metrics Strip */
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .metric-box {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+
+  .metric-k {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  .metric-v {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 700;
+    margin-top: 2px;
+    color: var(--text);
+  }
+
+  .metric-v.cyan { color: var(--cyan); }
+  .metric-v.emerald { color: var(--emerald); }
+  .metric-v.amber { color: var(--amber); }
+  .metric-v.rose { color: var(--rose); }
+
+  .metric-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Tab 1: Vocab chips & Pair cards */
+  .vocab-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 8px;
+  }
+
+  .vocab-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    user-select: none;
+  }
+
+  .vocab-chip:hover, .vocab-chip.hl {
+    border-color: var(--cyan);
+    background: var(--cyan-soft);
+    transform: translateY(-1px);
+  }
+
+  .vocab-chip .ch {
+    color: var(--text);
+    font-weight: 700;
+    min-width: 14px;
+    text-align: center;
+  }
+
+  .vocab-chip .ch.special {
+    color: var(--amber);
+  }
+
+  .vocab-chip .id {
+    color: var(--cyan);
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(56, 189, 248, 0.12);
+  }
+
+  .vocab-chip .cnt {
+    color: var(--text-muted);
+    font-size: 10.5px;
+  }
+
+  .pairs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .pair-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .pair-pill:hover, .pair-pill.active {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.18);
+  }
+
+  .pair-idx {
+    color: var(--text-muted);
+    font-size: 10.5px;
+  }
+
+  .pair-x {
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  .pair-y {
+    color: var(--emerald);
+    font-weight: 700;
+  }
+
+  .code-strip {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 13px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text-dim);
+    overflow-x: auto;
+    line-height: 1.65;
+  }
+
+  .code-strip .kw { color: var(--cyan); }
+  .code-strip .em { color: var(--emerald); }
+  .code-strip .am { color: var(--amber); }
+  .code-strip .mu { color: var(--text-muted); }
+
+  /* Tab 2: HUD & One-Hot Proof */
+  .cell-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 13px;
+    margin-top: 10px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    min-height: 44px;
+  }
+
+  .proof-box {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  .proof-eq {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+
+  .onehot-vec {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 8px 0 12px;
+  }
+
+  .oh-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 32px;
+    padding: 4px 4px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.75);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    transition: all 0.16s ease;
+  }
+
+  .oh-cell.hot {
+    background: var(--amber-soft);
+    border-color: var(--amber);
+    color: var(--amber);
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.3);
+    transform: translateY(-2px);
+    font-weight: 700;
+  }
+
+  .oh-cell .oh-ch {
+    font-size: 10px;
+    opacity: 0.75;
+  }
+
+  .proof-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  @media (max-width: 640px) {
+    .proof-compare {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .compare-card {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .compare-card h4 {
+    margin: 0 0 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .svg-loss-wrap {
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px 4px;
+  }
+
+  .svg-loss-wrap svg {
+    display: block;
+    width: 100%;
+    height: 195px;
+  }
+
+  /* Tab 3: Sampling & Memory Wall */
+  .char-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .char-pick-btn {
+    appearance: none;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 6px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-deep);
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .char-pick-btn:hover {
+    border-color: var(--cyan);
+    color: var(--text);
+  }
+
+  .char-pick-btn.selected {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+  }
+
+  .memory-wall-stage {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+
+  .wall-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .stream-tokens {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    font-family: var(--mono);
+  }
+
+  .s-tok {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 32px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    transition: all 0.22s ease;
+  }
+
+  .s-tok.forgotten {
+    background: rgba(30, 41, 59, 0.45);
+    border: 1px dashed rgba(251, 113, 133, 0.28);
+    color: rgba(148, 163, 184, 0.45);
+  }
+
+  .s-tok.active-ctx {
+    background: var(--cyan-soft);
+    border: 2px solid var(--cyan);
+    color: #e0f2fe;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+    transform: scale(1.08);
+  }
+
+  .s-tok.just-sampled {
+    background: var(--emerald-soft);
+    border: 2px solid var(--emerald);
+    color: #d1fae5;
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.5);
+  }
+
+  .wall-divider {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    margin: 0 4px;
+    border-radius: 999px;
+    background: var(--rose-soft);
+    border: 1px solid rgba(251, 113, 133, 0.45);
+    color: var(--rose);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .generated-prose {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px 14px;
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 78px;
+    max-height: 165px;
+    overflow-y: auto;
+  }
+
+  .cursor-blink {
+    display: inline-block;
+    width: 8px;
+    height: 15px;
+    background: var(--cyan);
+    vertical-align: -2px;
+    margin-left: 2px;
+    animation: blink 1s step-end infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  .step-trace {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .trace-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .pipeline-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 720px) {
+    .pipeline-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .pipe-step {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    transition: all 0.18s ease;
+  }
+
+  .pipe-step.lit {
+    background: var(--cyan-soft);
+    border-color: var(--cyan);
+    color: var(--text);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
+  }
+
+  .pipe-step.lit-amber {
+    background: var(--amber-soft);
+    border-color: var(--amber);
+    color: var(--text);
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.22);
+  }
+
+  .pipe-step.lit-emerald {
+    background: var(--emerald-soft);
+    border-color: var(--emerald);
+    color: var(--text);
+    box-shadow: 0 0 14px rgba(52, 211, 153, 0.22);
+  }
+
+  .pipe-step strong {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  .callout {
+    margin-top: 12px;
+    padding: 11px 14px;
+    border-radius: 9px;
+    border-left: 3px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.08);
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .callout.amber {
+    border-left-color: var(--amber);
+    background: rgba(251, 191, 36, 0.08);
+  }
+
+  .callout.rose {
+    border-left-color: var(--rose);
+    background: rgba(251, 113, 133, 0.08);
+  }
+
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="top-nav">
+    <a class="hub-link" href="./index.html">&larr; Visual Lab Hub</a>
+    <span class="status-pill"><span class="status-dot"></span>60fps · Live In-Browser Math · Zero Dependencies</span>
+  </div>
+
+  <header class="header">
+    <div class="brand">
+      <span class="brand-kicker">Milestone 1 · Character-Level Language Modeling</span>
+      <h1>Bigram Language Model &amp; Autoregressive Sampling</h1>
+      <p class="brand-sub">Explore shifted <span class="mono">(B, T)</span> targets, train a live <span class="mono">V &times; V</span> logit table via exact cross-entropy SGD, and watch temperature-controlled sampling hit the bigram memory wall.</p>
+    </div>
+  </header>
+
+  <nav class="tab-bar" role="tablist" aria-label="Milestone 1 sections">
+    <button class="tab-btn active" data-tab="tab-shift" role="tab" aria-selected="true">
+      <span class="tab-num">1</span>
+      <span>Tokenization &amp; Shifted Targets</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-train" role="tab" aria-selected="false">
+      <span class="tab-num">2</span>
+      <span>Live Bigram Table &amp; One-Hot Proof</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-sample" role="tab" aria-selected="false">
+      <span class="tab-num">3</span>
+      <span>Autoregressive Sampling Loop</span>
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 1: TOKENIZATION & SHIFTED TARGETS                                  -->
+  <!-- ===================================================================== -->
+  <section id="tab-shift" class="tab-panel active">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Character Vocabulary &amp; Integer Token Stream</h2>
+          <p class="card-desc">Type or choose a Shakespeare snippet. Every unique character gets a sorted integer ID <span class="mono">0..V-1</span>. Hover any vocab chip to spotlight it across the stream.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn sm active-toggle" data-preset="0">Hamlet</button>
+          <button class="btn sm" data-preset="1">Romeo</button>
+          <button class="btn sm" data-preset="2">As You Like It</button>
+          <button class="btn sm" data-preset="3">Tempest</button>
+        </div>
+      </div>
+
+      <textarea id="t1-text" class="text-input" spellcheck="false" aria-label="Shakespeare text input">to be, or not to be:
+that is the question.</textarea>
+
+      <div class="metrics-strip" style="margin-top: 12px; margin-bottom: 10px;">
+        <div class="metric-box">
+          <div class="metric-k">Vocab Size V</div>
+          <div class="metric-v cyan" id="t1-stat-v">0</div>
+          <div class="metric-sub">unique sorted chars</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-k">Stream Length N</div>
+          <div class="metric-v" id="t1-stat-n">0</div>
+          <div class="metric-sub">encoded token IDs</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-k">Context Window T</div>
+          <div class="metric-v emerald" id="t1-stat-t">8</div>
+          <div class="metric-sub">simultaneous pairs</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-k">Start Offset i</div>
+          <div class="metric-v amber" id="t1-stat-i">0</div>
+          <div class="metric-sub" id="t1-stat-slice">ids[0:8] &rarr; ids[1:9]</div>
+        </div>
+      </div>
+
+      <div class="slider-label" style="margin-bottom: 4px;">
+        <span>Sorted Vocabulary Table (<span class="mono">char &harr; id</span>)</span>
+        <span class="mono" style="font-size: 11px; color: var(--text-muted);">␣ = space · ↵ = newline</span>
+      </div>
+      <div id="t1-vocab-grid" class="vocab-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Shifted Window Alignment: <span class="mono" style="color: var(--cyan);">x</span> &rarr; <span class="mono" style="color: var(--emerald);">y</span></h2>
+          <p class="card-desc">One slice of length <span class="mono">T+1</span> yields <span class="mono">T</span> parallel next-token training pairs. Click or hover any column <span class="mono">t</span> below to inspect its exact prediction task.</p>
+        </div>
+        <div class="btn-row">
+          <button id="t1-play-btn" class="btn primary sm">&#9654; Auto-Slide Offset</button>
+          <button id="t1-rand-btn" class="btn sm">Random Offset i</button>
+        </div>
+      </div>
+
+      <div class="control-bar">
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>Context Window T</span>
+            <span class="slider-val" id="t1-t-label">8</span>
+          </div>
+          <input id="t1-t-slider" type="range" min="2" max="12" step="1" value="8" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>Start Offset i</span>
+            <span class="slider-val" id="t1-i-label">0</span>
+          </div>
+          <input id="t1-i-slider" type="range" min="0" max="30" step="1" value="0" />
+        </div>
+        <div class="legend-row">
+          <span><span class="legend-dot" style="background: var(--cyan);"></span>Input x = ids[i : i+T]</span>
+          <span><span class="legend-dot" style="background: var(--emerald);"></span>Target y = ids[i+1 : i+T+1]</span>
+          <span><span class="legend-dot" style="background: var(--amber);"></span>+1 Time Shift</span>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="canvas-shift" height="330"></canvas>
+      </div>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <div>
+          <div class="slider-label" style="margin-bottom: 6px;">
+            <span>Simultaneous Training Examples in This Chunk (<span id="t1-pair-count" class="mono">8</span> pairs)</span>
+            <span class="mono" style="font-size: 11px; color: var(--cyan);" id="t1-focus-hint">Click a pair to focus</span>
+          </div>
+          <div id="t1-pairs-grid" class="pairs-grid"></div>
+        </div>
+        <div>
+          <div class="slider-label" style="margin-bottom: 6px;">
+            <span>PyTorch Batch Slice &amp; <span class="mono">(B, T)</span> Shape Intuition</span>
+          </div>
+          <div id="t1-code-strip" class="code-strip"></div>
+          <div id="t1-focus-callout" class="callout" style="margin-top: 10px;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 2: LIVE TRAINABLE BIGRAM TABLE + ONE-HOT EQUIVALENCE               -->
+  <!-- ===================================================================== -->
+  <section id="tab-train" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Live In-Browser Bigram Trainer (<span class="mono">V &times; V</span> Logit Table)</h2>
+          <p class="card-desc">Real JavaScript forward pass, exact analytical cross-entropy gradient <span class="mono">&part;L/&part;W</span>, and SGD on a curated 14-char Hamlet corpus. Click any row to prove <span class="mono">one_hot(i) @ W == W[i]</span>.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Heatmap display mode">
+          <button class="seg-btn active" id="t2-mode-prob">Softmax P(j|i)</button>
+          <button class="seg-btn" id="t2-mode-logit">Raw Logits W[i,j]</button>
+        </div>
+      </div>
+
+      <div class="control-bar">
+        <div class="btn-row">
+          <button id="t2-step1-btn" class="btn primary">Train 1 Step</button>
+          <button id="t2-step20-btn" class="btn emerald">Train 20 Steps</button>
+          <button id="t2-auto-btn" class="btn amber">&#9654; Auto-Train</button>
+          <button id="t2-reset-btn" class="btn rose">Reset Weights</button>
+        </div>
+        <div class="slider-group" style="max-width: 240px;">
+          <div class="slider-label">
+            <span>Learning Rate &eta;</span>
+            <span class="slider-val" id="t2-lr-label">5.0</span>
+          </div>
+          <input id="t2-lr-slider" type="range" min="0.5" max="14.0" step="0.5" value="5.0" />
+        </div>
+        <span class="badge cyan" id="t2-corpus-badge">V = 14 · 196 params · 39 bigrams</span>
+      </div>
+
+      <div class="metrics-strip">
+        <div class="metric-box">
+          <div class="metric-k">SGD Step</div>
+          <div class="metric-v cyan" id="t2-m-step">0</div>
+          <div class="metric-sub" id="t2-m-status">untrained init</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-k">Cross-Entropy Loss</div>
+          <div class="metric-v emerald" id="t2-m-loss">2.6391</div>
+          <div class="metric-sub" id="t2-m-ppl">perplexity 14.00</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-k">Random Baseline ln(V)</div>
+          <div class="metric-v rose" id="t2-m-base">2.6391</div>
+          <div class="metric-sub">uniform 1/14 guess</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-k">Bigram Entropy Floor</div>
+          <div class="metric-v amber" id="t2-m-floor">0.0000</div>
+          <div class="metric-sub" id="t2-m-gap">irreducible 1-char limit</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: V x V Heatmap -->
+        <div>
+          <div class="slider-label" style="margin-bottom: 6px;">
+            <span>Interactive <span class="mono">14 &times; 14</span> Table &mdash; Rows = Current Char <span class="mono">i</span>, Cols = Next Char <span class="mono">j</span></span>
+            <span class="mono" style="font-size: 11px; color: var(--cyan);">Click any row to inspect</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="canvas-heatmap" height="470"></canvas>
+          </div>
+          <div class="cell-hud" id="t2-cell-hud">
+            <span style="color: var(--text-muted);">Hover any cell <span class="mono">(i, j)</span> to inspect logit, probability, exact gradient &amp; corpus count.</span>
+          </div>
+        </div>
+
+        <!-- Right: Loss Curve + One-Hot Equivalence Proof -->
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div>
+            <div class="slider-label" style="margin-bottom: 6px;">
+              <span>Live Cross-Entropy Loss Curve</span>
+              <div class="legend-row">
+                <span><span class="legend-dot" style="background: var(--cyan);"></span>Loss</span>
+                <span><span class="legend-dot" style="background: var(--rose);"></span>ln(V)</span>
+                <span><span class="legend-dot" style="background: var(--emerald);"></span>Floor H<sub>min</sub></span>
+              </div>
+            </div>
+            <div class="svg-loss-wrap">
+              <svg id="svg-loss" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 195" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+
+          <div class="proof-box">
+            <div class="card-header" style="margin-bottom: 8px;">
+              <div>
+                <h3 class="card-title" style="font-size: 15px;">One-Hot Equivalence Proof</h3>
+                <p class="card-desc" style="font-size: 12px;">Row <span class="mono" id="t2-proof-row-label" style="color: var(--cyan); font-weight: 700;">i = 12 ('t')</span> selected &mdash; why <span class="mono">nn.Embedding</span> is a zero-skipping matmul.</p>
+              </div>
+              <button id="t2-pulse-proof-btn" class="btn sm primary">Pulse Matmul</button>
+            </div>
+
+            <div class="proof-eq">
+              <span class="badge amber">one_hot(<span id="t2-eq-i">12</span>) [1&times;14]</span>
+              <span style="color: var(--text-muted);">@</span>
+              <span class="badge cyan">W [14&times;14]</span>
+              <span style="color: var(--text-muted);">==</span>
+              <span class="badge emerald">W[<span id="t2-eq-i2">12</span>] [1&times;14]</span>
+            </div>
+
+            <div class="slider-label" style="font-size: 11px;">
+              <span>One-Hot Input Vector <span class="mono">e<sub>i</sub></span> (only 1 entry is active, 13 are zero)</span>
+            </div>
+            <div id="t2-onehot-vec" class="onehot-vec"></div>
+
+            <div class="canvas-wrap" style="margin-bottom: 10px;">
+              <canvas id="canvas-onehot" height="175"></canvas>
+            </div>
+
+            <div class="proof-compare">
+              <div class="compare-card">
+                <h4 style="color: var(--amber);">one_hot(i) @ W <span class="mono" style="font-size: 10.5px;">196 ops</span></h4>
+                <div class="mono" style="font-size: 11px; color: var(--text-muted);" id="t2-proof-matmul-desc">13 rows multiplied by 0 (skipped) + 1 &times; W[i]</div>
+              </div>
+              <div class="compare-card">
+                <h4 style="color: var(--emerald);">W[i] Lookup <span class="mono" style="font-size: 10.5px;">O(1)</span></h4>
+                <div class="mono" style="font-size: 11px; color: var(--emerald);" id="t2-proof-diff">max |diff| = 0.000000 (exact)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout" style="margin-top: 14px;">
+        <strong>Training corpus (<span class="mono">V = 14</span>):</strong>
+        <span class="mono" style="color: var(--text);">"to be or not to be↵that is the question↵"</span>
+        &mdash; Punctuation is curated out so all <span class="mono">14 &times; 14 = 196</span> cells remain large and readable. Every step updates the exact same model used live in <strong>Tab 3: Autoregressive Sampling</strong>!
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 3: ANIMATED AUTOREGRESSIVE SAMPLING LOOP                           -->
+  <!-- ===================================================================== -->
+  <section id="tab-sample" class="tab-panel">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Autoregressive Sampling Loop &amp; Temperature Control</h2>
+          <p class="card-desc">Watch each generated token pass through row lookup &rarr; <span class="mono">softmax(logits / T)</span> &rarr; uniform random CDF dart &rarr; append. Notice how every earlier character vanishes behind the bigram memory wall.</p>
+        </div>
+        <div class="btn-row">
+          <span class="badge cyan" id="t3-model-badge">Live Model: Step 0 · Loss 2.639</span>
+          <button id="t3-quick-train-btn" class="btn emerald sm">+50 Train Steps</button>
+        </div>
+      </div>
+
+      <div class="control-bar">
+        <div class="btn-row">
+          <button id="t3-step-btn" class="btn primary">Step 1 Token</button>
+          <button id="t3-play-btn" class="btn emerald">&#9654; Play Stream</button>
+          <button id="t3-clear-btn" class="btn rose">Clear</button>
+        </div>
+
+        <div class="slider-group" style="max-width: 260px;">
+          <div class="slider-label">
+            <span>Temperature T <span id="t3-temp-regime" class="badge emerald" style="padding: 1px 6px; font-size: 10px;">Balanced</span></span>
+            <span class="slider-val" id="t3-temp-label">1.00</span>
+          </div>
+          <input id="t3-temp-slider" type="range" min="0.15" max="2.50" step="0.05" value="1.00" />
+        </div>
+
+        <div class="segmented" role="group" aria-label="Probability bar ordering">
+          <button class="seg-btn active" id="t3-order-prob">Sort: Prob &darr;</button>
+          <button class="seg-btn" id="t3-order-vocab">Vocab Order</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <div class="slider-label" style="margin-bottom: 6px;">
+          <span>Start Character (resets stream when clicked)</span>
+          <span class="mono" style="font-size: 11px; color: var(--text-muted);" id="t3-entropy-readout">H(p) = 3.81 bits · eff. choices = 14.0</span>
+        </div>
+        <div id="t3-char-picker" class="char-picker"></div>
+      </div>
+
+      <!-- 4-Step Pipeline Indicator -->
+      <div class="pipeline-steps">
+        <div class="pipe-step" id="pipe-0">
+          <strong>A · Row Lookup</strong>
+          <span id="pipe-0-txt">Read W[curr]</span>
+        </div>
+        <div class="pipe-step" id="pipe-1">
+          <strong>B · Softmax / T</strong>
+          <span id="pipe-1-txt">Scale &amp; normalize</span>
+        </div>
+        <div class="pipe-step" id="pipe-2">
+          <strong>C · CDF Dart</strong>
+          <span id="pipe-2-txt">Sample u ~ U(0,1)</span>
+        </div>
+        <div class="pipe-step" id="pipe-3">
+          <strong>D · Append</strong>
+          <span id="pipe-3-txt">Shift context +1</span>
+        </div>
+      </div>
+
+      <!-- Bigram Memory Wall Stage -->
+      <div class="memory-wall-stage">
+        <div class="wall-header">
+          <span class="mono" style="font-size: 12px; color: var(--text-dim);">
+            Token Stream &amp; <span style="color: var(--rose); font-weight: 700;">Bigram Memory Wall</span>
+          </span>
+          <span class="mono" style="font-size: 11.5px; color: var(--cyan);" id="t3-ctx-status">Active 1-char context: 't' (id 12)</span>
+        </div>
+        <div id="t3-stream-tokens" class="stream-tokens"></div>
+      </div>
+
+      <!-- Main Visuals: Mini Table Lookup + Softmax Bars + CDF Dart -->
+      <div class="grid-2">
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div>
+            <div class="slider-label" style="margin-bottom: 6px;">
+              <span>B · <span class="mono">softmax(W[curr] / T)</span> Next-Token Distribution</span>
+              <span class="mono" style="font-size: 11px; color: var(--emerald);" id="t3-top-cand">top: —</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-probs" height="315"></canvas>
+            </div>
+          </div>
+
+          <div>
+            <div class="slider-label" style="margin-bottom: 6px;">
+              <span>C · Cumulative Probability (CDF) Dart <span class="mono">u &isin; [0, 1)</span></span>
+              <span class="mono" style="font-size: 11px; color: var(--amber);" id="t3-dart-readout">Press "Step 1 Token" to fire dart</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-cdf" height="122"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div>
+            <div class="slider-label" style="margin-bottom: 6px;">
+              <span>A · Active Row Spotlight in Trained <span class="mono">V &times; V</span> Table</span>
+              <span class="mono" style="font-size: 11px; color: var(--cyan);" id="t3-row-label">Row W['t']</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="canvas-mini-table" height="235"></canvas>
+            </div>
+          </div>
+
+          <div>
+            <div class="slider-label" style="margin-bottom: 6px;">
+              <span>D · Generated Output Stream (<span id="t3-gen-len" class="mono">1</span> chars)</span>
+              <span class="mono" style="font-size: 11px; color: var(--text-muted);">live autoregressive text</span>
+            </div>
+            <div class="generated-prose" id="t3-output-prose"></div>
+            <div id="t3-step-trace" class="step-trace"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout rose" style="margin-top: 14px;">
+        <strong>Why you feel the Bigram Memory Wall:</strong> Even after training to the exact entropy floor, when the model outputs <span class="mono">'t'</span> it has <em>zero memory</em> of whether the previous word was <span class="mono">"no"</span> (suggesting <span class="mono">' '</span>), <span class="mono">"tha"</span> (suggesting <span class="mono">' '</span>), or start-of-line (suggesting <span class="mono">'o'</span> or <span class="mono">'h'</span>). Breaking this wall requires self-attention over all past tokens (Milestone 2)!
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // =========================================================================
+  // UTILITIES & FORMATTING
+  // =========================================================================
+  function fmtChar(ch) {
+    if (ch === ' ') return '␣';
+    if (ch === '\n') return '↵';
+    if (ch === '\t') return '⇥';
+    return ch;
+  }
+
+  function fmtCharVerbose(ch) {
+    if (ch === ' ') return "'␣' (SPACE)";
+    if (ch === '\n') return "'↵' (NEWLINE)";
+    if (ch === '\t') return "'⇥' (TAB)";
+    return "'" + ch + "'";
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function easeOutCubic(t) {
+    const u = 1 - clamp(t, 0, 1);
+    return 1 - u * u * u;
+  }
+
+  function easeOutBack(t) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    const x = clamp(t, 0, 1) - 1;
+    return 1 + c3 * x * x * x + c1 * x * x;
+  }
+
+  // Deterministic PRNG for clean repeatable weight initialization
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function fitCanvas(canvas, cssHeight) {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.floor(rect.width);
+    if (w <= 0) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const h = cssHeight;
+    const targetW = Math.floor(w * dpr);
+    const targetH = Math.floor(h * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      canvas.style.height = h + 'px';
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  // Color ramp for heatmap
+  function probColor(p) {
+    // 0 -> deep slate (#0f172a), mid -> cyan (#0284c7 / #38bdf8), high -> bright emerald (#34d399)
+    const v = clamp(p, 0, 1);
+    const g = Math.pow(v, 0.58);
+    if (g < 0.55) {
+      const t = g / 0.55;
+      const r = Math.round(lerp(15, 22, t));
+      const gr = Math.round(lerp(23, 128, t));
+      const b = Math.round(lerp(42, 185, t));
+      return 'rgb(' + r + ',' + gr + ',' + b + ')';
+    } else {
+      const t = (g - 0.55) / 0.45;
+      const r = Math.round(lerp(22, 52, t));
+      const gr = Math.round(lerp(128, 211, t));
+      const b = Math.round(lerp(185, 153, t));
+      return 'rgb(' + r + ',' + gr + ',' + b + ')';
+    }
+  }
+
+  function logitColor(val, maxAbs) {
+    const norm = clamp(val / Math.max(maxAbs, 1.0), -1, 1);
+    if (norm >= 0) {
+      const t = Math.pow(norm, 0.78);
+      const r = Math.round(lerp(22, 52, t));
+      const g = Math.round(lerp(33, 211, t));
+      const b = Math.round(lerp(56, 153, t));
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
+    } else {
+      const t = Math.pow(-norm, 0.78);
+      const r = Math.round(lerp(22, 225, t));
+      const g = Math.round(lerp(33, 72, t));
+      const b = Math.round(lerp(56, 108, t));
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+  }
+
+  // =========================================================================
+  // GLOBAL TAB CONTROLLER
+  // =========================================================================
+  let activeTab = 'tab-shift';
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabPanels = document.querySelectorAll('.tab-panel');
+
+  tabBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const target = btn.getAttribute('data-tab');
+      activeTab = target;
+      tabBtns.forEach(function (b) {
+        const on = b.getAttribute('data-tab') === target;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      tabPanels.forEach(function (p) {
+        p.classList.toggle('active', p.id === target);
+      });
+      if (target === 'tab-train') {
+        renderLossSVG();
+      }
+      if (target === 'tab-sample') {
+        syncTab3ModelUI();
+      }
+    });
+  });
+
+  // =========================================================================
+  // SECTION 1: TOKENIZATION & SHIFTED TARGETS
+  // =========================================================================
+  const T1_PRESETS = [
+    'to be, or not to be:\nthat is the question.',
+    'romeo, romeo! wherefore art thou romeo?',
+    "all the world's a stage,\nand all the men players.",
+    'we are such stuff as dreams are made on.'
+  ];
+
+  const t1 = {
+    text: T1_PRESETS[0],
+    vocab: [],
+    stoi: {},
+    counts: {},
+    ids: [],
+    T: 8,
+    offset: 0,
+    dispOffset: 0,
+    dispT: 8,
+    hoverChar: null,
+    focusCol: 0,
+    hoverCol: -1,
+    playing: false,
+    playAccum: 0,
+    colRects: []
+  };
+
+  const t1TextEl = document.getElementById('t1-text');
+  const t1TSlider = document.getElementById('t1-t-slider');
+  const t1ISlider = document.getElementById('t1-i-slider');
+  const t1TLabel = document.getElementById('t1-t-label');
+  const t1ILabel = document.getElementById('t1-i-label');
+  const t1StatV = document.getElementById('t1-stat-v');
+  const t1StatN = document.getElementById('t1-stat-n');
+  const t1StatT = document.getElementById('t1-stat-t');
+  const t1StatI = document.getElementById('t1-stat-i');
+  const t1StatSlice = document.getElementById('t1-stat-slice');
+  const t1VocabGrid = document.getElementById('t1-vocab-grid');
+  const t1PairsGrid = document.getElementById('t1-pairs-grid');
+  const t1PairCount = document.getElementById('t1-pair-count');
+  const t1CodeStrip = document.getElementById('t1-code-strip');
+  const t1FocusCallout = document.getElementById('t1-focus-callout');
+  const t1FocusHint = document.getElementById('t1-focus-hint');
+  const t1PlayBtn = document.getElementById('t1-play-btn');
+  const t1RandBtn = document.getElementById('t1-rand-btn');
+  const canvasShift = document.getElementById('canvas-shift');
+
+  function rebuildT1Data() {
+    let raw = t1TextEl.value;
+    if (raw.length < 3) {
+      raw = 'to be';
+    }
+    t1.text = raw;
+    const set = new Set();
+    const counts = {};
+    for (let k = 0; k < raw.length; k++) {
+      const ch = raw[k];
+      set.add(ch);
+      counts[ch] = (counts[ch] || 0) + 1;
+    }
+    const vocab = Array.from(set).sort();
+    const stoi = {};
+    vocab.forEach(function (ch, idx) { stoi[ch] = idx; });
+    const ids = [];
+    for (let k = 0; k < raw.length; k++) {
+      ids.push(stoi[raw[k]]);
+    }
+    t1.vocab = vocab;
+    t1.stoi = stoi;
+    t1.counts = counts;
+    t1.ids = ids;
+
+    const maxT = clamp(ids.length - 1, 2, 12);
+    t1TSlider.max = String(maxT);
+    if (t1.T > maxT) t1.T = maxT;
+    t1TSlider.value = String(t1.T);
+
+    const maxI = Math.max(0, ids.length - t1.T - 1);
+    t1ISlider.max = String(maxI);
+    if (t1.offset > maxI) t1.offset = maxI;
+    t1ISlider.value = String(t1.offset);
+
+    if (t1.focusCol >= t1.T) t1.focusCol = 0;
+
+    renderT1DOM();
+  }
+
+  function renderT1DOM() {
+    t1StatV.textContent = String(t1.vocab.length);
+    t1StatN.textContent = String(t1.ids.length);
+    t1StatT.textContent = String(t1.T);
+    t1StatI.textContent = String(t1.offset);
+    t1TLabel.textContent = String(t1.T);
+    t1ILabel.textContent = String(t1.offset);
+    t1StatSlice.textContent = 'ids[' + t1.offset + ':' + (t1.offset + t1.T) + '] → ids[' + (t1.offset + 1) + ':' + (t1.offset + t1.T + 1) + ']';
+    t1PairCount.textContent = String(t1.T);
+
+    // Vocab chips
+    t1VocabGrid.innerHTML = '';
+    t1.vocab.forEach(function (ch, idx) {
+      const chip = document.createElement('div');
+      chip.className = 'vocab-chip' + (t1.hoverChar === ch ? ' hl' : '');
+      const isSpecial = (ch === ' ' || ch === '\n' || ch === '\t');
+      chip.innerHTML =
+        '<span class="ch' + (isSpecial ? ' special' : '') + '">' + fmtChar(ch) + '</span>' +
+        '<span class="id">' + idx + '</span>' +
+        '<span class="cnt">&times;' + t1.counts[ch] + '</span>';
+      chip.addEventListener('mouseenter', function () {
+        t1.hoverChar = ch;
+        chip.classList.add('hl');
+      });
+      chip.addEventListener('mouseleave', function () {
+        t1.hoverChar = null;
+        chip.classList.remove('hl');
+      });
+      t1VocabGrid.appendChild(chip);
+    });
+
+    // Simultaneous pairs
+    t1PairsGrid.innerHTML = '';
+    const xSlice = [];
+    const ySlice = [];
+    for (let col = 0; col < t1.T; col++) {
+      const xId = t1.ids[t1.offset + col];
+      const yId = t1.ids[t1.offset + col + 1];
+      const xCh = t1.vocab[xId];
+      const yCh = t1.vocab[yId];
+      xSlice.push(xId);
+      ySlice.push(yId);
+
+      const pill = document.createElement('div');
+      pill.className = 'pair-pill' + (col === t1.focusCol ? ' active' : '');
+      pill.innerHTML =
+        '<span class="pair-idx">t=' + col + '</span>' +
+        '<span><span class="pair-x">' + fmtChar(xCh) + '(' + xId + ')</span>' +
+        ' <span style="color:var(--text-muted);">&rarr;</span> ' +
+        '<span class="pair-y">' + fmtChar(yCh) + '(' + yId + ')</span></span>';
+      pill.addEventListener('click', function () {
+        t1.focusCol = col;
+        renderT1PairFocus();
+      });
+      pill.addEventListener('mouseenter', function () {
+        t1.hoverCol = col;
+      });
+      pill.addEventListener('mouseleave', function () {
+        t1.hoverCol = -1;
+      });
+      t1PairsGrid.appendChild(pill);
+    }
+
+    // Code strip
+    t1CodeStrip.innerHTML =
+      '<span class="mu"># 1 chunk of length T+1 gives T aligned (input, target) pairs</span><br>' +
+      '<span class="kw">x</span> = data[<span class="am">' + t1.offset + '</span> : <span class="am">' + (t1.offset + t1.T) + '</span>]   ' +
+      '<span class="mu"># [' + xSlice.join(', ') + ']</span><br>' +
+      '<span class="em">y</span> = data[<span class="am">' + (t1.offset + 1) + '</span> : <span class="am">' + (t1.offset + t1.T + 1) + '</span>]   ' +
+      '<span class="mu"># [' + ySlice.join(', ') + ']</span><br>' +
+      '<span class="mu"># Stacked across batch B=4 &rarr; shapes (4, ' + t1.T + ') = ' + (4 * t1.T) + ' predictions / step</span>';
+
+    renderT1PairFocus();
+  }
+
+  function renderT1PairFocus() {
+    const col = clamp(t1.focusCol, 0, t1.T - 1);
+    t1.focusCol = col;
+    const pills = t1PairsGrid.querySelectorAll('.pair-pill');
+    pills.forEach(function (el, idx) {
+      el.classList.toggle('active', idx === col);
+    });
+    const xId = t1.ids[t1.offset + col];
+    const yId = t1.ids[t1.offset + col + 1];
+    const xCh = t1.vocab[xId];
+    const yCh = t1.vocab[yId];
+    const prefix = t1.text.slice(t1.offset, t1.offset + col + 1).split('').map(fmtChar).join('');
+    t1FocusHint.textContent = 'Focused: t = ' + col;
+    t1FocusCallout.innerHTML =
+      '<strong>Example <span class="mono">t = ' + col + '</span>:</strong> ' +
+      'Input <span class="mono" style="color:var(--cyan);">x[' + col + '] = ' + fmtCharVerbose(xCh) + ' (id ' + xId + ')</span> ' +
+      '&rarr; Target <span class="mono" style="color:var(--emerald);">y[' + col + '] = ' + fmtCharVerbose(yCh) + ' (id ' + yId + ')</span>.<br>' +
+      '<span style="font-size:12px; color:var(--text-muted);">Bigram uses ONLY <span class="mono">' + fmtChar(xCh) + '</span>; a causal Transformer (M2+) will attend over <span class="mono">"' + prefix + '"</span> &mdash; both share this exact <span class="mono">(x, y)</span> shift!</span>';
+  }
+
+  document.querySelectorAll('[data-preset]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const idx = parseInt(btn.getAttribute('data-preset'), 10);
+      document.querySelectorAll('[data-preset]').forEach(function (b) {
+        b.classList.toggle('active-toggle', b === btn);
+      });
+      t1TextEl.value = T1_PRESETS[idx];
+      t1.offset = 0;
+      t1.focusCol = 0;
+      rebuildT1Data();
+    });
+  });
+
+  t1TextEl.addEventListener('input', rebuildT1Data);
+
+  t1TSlider.addEventListener('input', function () {
+    t1.T = parseInt(t1TSlider.value, 10);
+    const maxI = Math.max(0, t1.ids.length - t1.T - 1);
+    t1ISlider.max = String(maxI);
+    if (t1.offset > maxI) {
+      t1.offset = maxI;
+      t1ISlider.value = String(maxI);
+    }
+    if (t1.focusCol >= t1.T) t1.focusCol = t1.T - 1;
+    renderT1DOM();
+  });
+
+  t1ISlider.addEventListener('input', function () {
+    t1.offset = parseInt(t1ISlider.value, 10);
+    renderT1DOM();
+  });
+
+  t1PlayBtn.addEventListener('click', function () {
+    t1.playing = !t1.playing;
+    t1PlayBtn.innerHTML = t1.playing ? '&#10074;&#10074; Pause Slide' : '&#9654; Auto-Slide Offset';
+    t1PlayBtn.classList.toggle('amber', t1.playing);
+    t1PlayBtn.classList.toggle('primary', !t1.playing);
+  });
+
+  t1RandBtn.addEventListener('click', function () {
+    const maxI = Math.max(0, t1.ids.length - t1.T - 1);
+    if (maxI > 0) {
+      let next = Math.floor(Math.random() * (maxI + 1));
+      if (next === t1.offset && maxI > 0) next = (next + 1) % (maxI + 1);
+      t1.offset = next;
+      t1ISlider.value = String(next);
+      renderT1DOM();
+    }
+  });
+
+  canvasShift.addEventListener('mousemove', function (e) {
+    const rect = canvasShift.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    let hit = -1;
+    for (let k = 0; k < t1.colRects.length; k++) {
+      const r = t1.colRects[k];
+      if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+        hit = k;
+        break;
+      }
+    }
+    t1.hoverCol = hit;
+    canvasShift.style.cursor = hit >= 0 ? 'pointer' : 'default';
+  });
+
+  canvasShift.addEventListener('mouseleave', function () {
+    t1.hoverCol = -1;
+  });
+
+  canvasShift.addEventListener('click', function () {
+    if (t1.hoverCol >= 0 && t1.hoverCol < t1.T) {
+      t1.focusCol = t1.hoverCol;
+      renderT1PairFocus();
+    }
+  });
+
+  function drawTab1Canvas(nowSec, dt) {
+    const fit = fitCanvas(canvasShift, 330);
+    if (!fit) return;
+    const { ctx, w, h } = fit;
+
+    // Smoothly interpolate offset & T
+    t1.dispOffset = lerp(t1.dispOffset, t1.offset, Math.min(1, dt * 14));
+    t1.dispT = lerp(t1.dispT, t1.T, Math.min(1, dt * 14));
+
+    if (t1.playing) {
+      t1.playAccum += dt;
+      if (t1.playAccum >= 0.72) {
+        t1.playAccum = 0;
+        const maxI = Math.max(0, t1.ids.length - t1.T - 1);
+        if (maxI > 0) {
+          t1.offset = (t1.offset + 1) % (maxI + 1);
+          t1ISlider.value = String(t1.offset);
+          renderT1DOM();
+        }
+      }
+    }
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle background grid
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.22)';
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < w; gx += 40) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, h);
+      ctx.stroke();
+    }
+
+    const N = t1.ids.length;
+    if (N < 2) return;
+
+    // --- TOP STRIP: Full Token Stream with sliding X & Y brackets ---
+    const padX = 22;
+    const stripY = 26;
+    const stripH = 44;
+    const availW = w - padX * 2;
+    const maxVisible = Math.min(N, Math.max(t1.T + 4, Math.floor(availW / 24)));
+    // Keep window centered around offset if N > maxVisible
+    let viewStart = 0;
+    if (N > maxVisible) {
+      viewStart = clamp(Math.floor(t1.offset - (maxVisible - t1.T - 1) / 2), 0, N - maxVisible);
+    }
+    const viewCount = Math.min(N - viewStart, maxVisible);
+    const cellW = Math.min(34, availW / Math.max(viewCount, 1));
+    const totalStripW = cellW * viewCount;
+    const stripStartX = (w - totalStripW) / 2;
+
+    ctx.font = '600 11px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    ctx.fillText('FULL INTEGER TOKEN STREAM  ids[0..' + (N - 1) + ']', padX, 16);
+
+    // Draw each token capsule in strip
+    for (let k = 0; k < viewCount; k++) {
+      const idx = viewStart + k;
+      const cx = stripStartX + k * cellW;
+      const ch = t1.text[idx];
+      const id = t1.ids[idx];
+      const inX = idx >= t1.offset && idx < t1.offset + t1.T;
+      const inY = idx >= t1.offset + 1 && idx < t1.offset + t1.T + 1;
+      const isHoverCh = t1.hoverChar !== null && ch === t1.hoverChar;
+
+      let bg = 'rgba(30, 41, 59, 0.72)';
+      let stroke = 'rgba(51, 65, 85, 0.8)';
+      if (isHoverCh) {
+        bg = 'rgba(251, 191, 36, 0.24)';
+        stroke = '#fbbf24';
+      } else if (inX && inY) {
+        bg = 'rgba(45, 212, 191, 0.16)';
+        stroke = 'rgba(56, 189, 248, 0.65)';
+      } else if (inX) {
+        bg = 'rgba(56, 189, 248, 0.18)';
+        stroke = '#38bdf8';
+      } else if (inY) {
+        bg = 'rgba(52, 211, 153, 0.18)';
+        stroke = '#34d399';
+      }
+
+      roundRect(ctx, cx + 1.5, stripY, cellW - 3, stripH, 5);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = isHoverCh ? 1.8 : 1;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = (ch === ' ' || ch === '\n') ? '#fbbf24' : '#f1f5f9';
+      ctx.font = '700 ' + (cellW < 22 ? 10 : 12) + 'px ui-monospace, monospace';
+      ctx.fillText(fmtChar(ch), cx + cellW / 2, stripY + 18);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 ' + (cellW < 22 ? 8.5 : 10) + 'px ui-monospace, monospace';
+      ctx.fillText(String(id), cx + cellW / 2, stripY + 34);
+    }
+
+    // Animated sliding brackets for X (top cyan) and Y (bottom emerald)
+    const xStartVis = stripStartX + (t1.dispOffset - viewStart) * cellW;
+    const xWidthVis = t1.dispT * cellW;
+    const yStartVis = stripStartX + (t1.dispOffset + 1 - viewStart) * cellW;
+    const yWidthVis = t1.dispT * cellW;
+
+    // X bracket above
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(xStartVis + 2, stripY - 2);
+    ctx.lineTo(xStartVis + 2, stripY - 7);
+    ctx.lineTo(xStartVis + xWidthVis - 2, stripY - 7);
+    ctx.lineTo(xStartVis + xWidthVis - 2, stripY - 2);
+    ctx.stroke();
+
+    // Y bracket below
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(yStartVis + 2, stripY + stripH + 2);
+    ctx.lineTo(yStartVis + 2, stripY + stripH + 7);
+    ctx.lineTo(yStartVis + yWidthVis - 2, stripY + stripH + 7);
+    ctx.lineTo(yStartVis + yWidthVis - 2, stripY + stripH + 2);
+    ctx.stroke();
+
+    // --- MAIN ALIGNED STAGE: x[t] -> y[t] ---
+    const stageTop = 108;
+    const boxY_X = stageTop + 22;
+    const boxH = 54;
+    const gapY = 74;
+    const boxY_Y = boxY_X + boxH + gapY;
+
+    const leftGutter = 78;
+    const rightGutter = 26;
+    const stageW = w - leftGutter - rightGutter;
+    const slotW = stageW / t1.T;
+    const boxW = Math.min(72, slotW - 10);
+
+    // Row labels on left
+    ctx.textAlign = 'right';
+    ctx.font = '700 12px ui-monospace, monospace';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('x (input)', leftGutter - 12, boxY_X + 24);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 10px ui-monospace, monospace';
+    ctx.fillText('ids[i:i+T]', leftGutter - 12, boxY_X + 39);
+
+    ctx.font = '700 12px ui-monospace, monospace';
+    ctx.fillStyle = '#34d399';
+    ctx.fillText('y (target)', leftGutter - 12, boxY_Y + 24);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 10px ui-monospace, monospace';
+    ctx.fillText('ids[i+1:]', leftGutter - 12, boxY_Y + 39);
+
+    // Faint funnel guides from top strip to stage
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(xStartVis + 2, stripY + stripH + 8);
+    ctx.lineTo(leftGutter + (slotW - boxW) / 2, boxY_X);
+    ctx.moveTo(xStartVis + xWidthVis - 2, stripY + stripH + 8);
+    ctx.lineTo(leftGutter + (t1.T - 1) * slotW + (slotW + boxW) / 2, boxY_X);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    t1.colRects = [];
+
+    // Diagonal +1 shift connectors showing y[t] == x[t+1]
+    for (let col = 0; col < t1.T - 1; col++) {
+      const x1 = leftGutter + col * slotW + slotW / 2;
+      const x2 = leftGutter + (col + 1) * slotW + slotW / 2;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.18)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x1 + boxW * 0.24, boxY_Y);
+      ctx.lineTo(x2 - boxW * 0.24, boxY_X + boxH);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    const activeCol = t1.hoverCol >= 0 ? t1.hoverCol : t1.focusCol;
+
+    for (let col = 0; col < t1.T; col++) {
+      const cx = leftGutter + col * slotW + slotW / 2;
+      const bx = cx - boxW / 2;
+      const xId = t1.ids[t1.offset + col];
+      const yId = t1.ids[t1.offset + col + 1];
+      const xCh = t1.vocab[xId];
+      const yCh = t1.vocab[yId];
+      const isFocus = col === activeCol;
+
+      t1.colRects.push({
+        x: bx - 4,
+        y: boxY_X - 18,
+        w: boxW + 8,
+        h: (boxY_Y + boxH) - (boxY_X - 18) + 12
+      });
+
+      // Column halo if focused
+      if (isFocus) {
+        roundRect(ctx, bx - 6, boxY_X - 20, boxW + 12, (boxY_Y + boxH) - (boxY_X - 20) + 12, 10);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.07)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      // Column index t label
+      ctx.textAlign = 'center';
+      ctx.font = (isFocus ? '700' : '600') + ' 11px ui-monospace, monospace';
+      ctx.fillStyle = isFocus ? '#38bdf8' : '#64748b';
+      ctx.fillText('t=' + col, cx, boxY_X - 6);
+
+      // Glowing arrow from x[t] to y[t]
+      const arrowY1 = boxY_X + boxH + 3;
+      const arrowY2 = boxY_Y - 5;
+      const grad = ctx.createLinearGradient(cx, arrowY1, cx, arrowY2);
+      grad.addColorStop(0, isFocus ? '#38bdf8' : 'rgba(56, 189, 248, 0.55)');
+      grad.addColorStop(1, isFocus ? '#34d399' : 'rgba(52, 211, 153, 0.55)');
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = isFocus ? 3 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, arrowY1);
+      ctx.lineTo(cx, arrowY2 - 6);
+      ctx.stroke();
+
+      // Arrowhead
+      ctx.fillStyle = isFocus ? '#34d399' : 'rgba(52, 211, 153, 0.7)';
+      ctx.beginPath();
+      ctx.moveTo(cx, arrowY2);
+      ctx.lineTo(cx - (isFocus ? 5.5 : 4.2), arrowY2 - 8);
+      ctx.lineTo(cx + (isFocus ? 5.5 : 4.2), arrowY2 - 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Animated traveling energy pulse along the arrow
+      const phase = ((nowSec * 0.95) - col * 0.11) % 1;
+      const normP = phase < 0 ? phase + 1 : phase;
+      const py = lerp(arrowY1 + 2, arrowY2 - 8, normP);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, py, isFocus ? 4.4 : 2.9, 0, Math.PI * 2);
+      ctx.fillStyle = isFocus ? '#f8fafc' : '#38bdf8';
+      ctx.shadowColor = isFocus ? '#34d399' : '#38bdf8';
+      ctx.shadowBlur = isFocus ? 14 : 8;
+      ctx.fill();
+      ctx.restore();
+
+      // Input X token box
+      const xHover = t1.hoverChar !== null && xCh === t1.hoverChar;
+      roundRect(ctx, bx, boxY_X, boxW, boxH, 9);
+      ctx.fillStyle = xHover ? 'rgba(251, 191, 36, 0.22)' : isFocus ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = xHover ? '#fbbf24' : isFocus ? '#38bdf8' : 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = isFocus || xHover ? 2 : 1.25;
+      ctx.stroke();
+
+      ctx.fillStyle = (xCh === ' ' || xCh === '\n') ? '#fbbf24' : '#f8fafc';
+      ctx.font = '700 18px ui-monospace, monospace';
+      ctx.fillText(fmtChar(xCh), cx, boxY_X + 25);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '600 11px ui-monospace, monospace';
+      ctx.fillText('id ' + xId, cx, boxY_X + 43);
+
+      // Target Y token box
+      const yHover = t1.hoverChar !== null && yCh === t1.hoverChar;
+      roundRect(ctx, bx, boxY_Y, boxW, boxH, 9);
+      ctx.fillStyle = yHover ? 'rgba(251, 191, 36, 0.22)' : isFocus ? 'rgba(52, 211, 153, 0.22)' : 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = yHover ? '#fbbf24' : isFocus ? '#34d399' : 'rgba(52, 211, 153, 0.55)';
+      ctx.lineWidth = isFocus || yHover ? 2 : 1.25;
+      ctx.stroke();
+
+      ctx.fillStyle = (yCh === ' ' || yCh === '\n') ? '#fbbf24' : '#f8fafc';
+      ctx.font = '700 18px ui-monospace, monospace';
+      ctx.fillText(fmtChar(yCh), cx, boxY_Y + 25);
+
+      ctx.fillStyle = '#34d399';
+      ctx.font = '600 11px ui-monospace, monospace';
+      ctx.fillText('id ' + yId, cx, boxY_Y + 43);
+    }
+
+    // Annotation for diagonal shift
+    if (t1.T >= 3) {
+      ctx.textAlign = 'center';
+      ctx.font = '600 10.5px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.72)';
+      ctx.fillText('dashed gold diagonals: y[t] is the exact next token x[t+1] (+1 shift)', w / 2, h - 10);
+    }
+  }
+
+  // =========================================================================
+  // SHARED LIVE BIGRAM MODEL (USED BY TAB 2 & TAB 3)
+  // Curated 14-char vocab from "to be, or not to be: that is the question.\n"
+  // =========================================================================
+  const CORPUS_TEXT = 'to be or not to be\nthat is the question\n';
+  const model = {
+    text: CORPUS_TEXT,
+    vocab: [],
+    stoi: {},
+    V: 0,
+    ids: [],
+    M: 0,           // number of bigram transitions (N - 1)
+    rowCounts: [],  // count(i)
+    pairCounts: [], // count(i, j) flat V*V
+    W: null,        // Float64Array(V*V) logits
+    P: null,        // Float64Array(V*V) softmax probs
+    grad: null,     // Float64Array(V*V) exact dL/dW
+    dispW: null,    // smoothed visual values
+    dispP: null,
+    flash: null,    // visual update flash intensity per cell
+    step: 0,
+    loss: 0,
+    baselineLoss: 0,
+    floorLoss: 0,
+    lossHistory: [],
+    lr: 5.0
+  };
+
+  function initBigramModelData() {
+    const set = new Set();
+    for (let k = 0; k < model.text.length; k++) set.add(model.text[k]);
+    model.vocab = Array.from(set).sort();
+    model.V = model.vocab.length;
+    model.stoi = {};
+    model.vocab.forEach(function (ch, idx) { model.stoi[ch] = idx; });
+    model.ids = [];
+    for (let k = 0; k < model.text.length; k++) {
+      model.ids.push(model.stoi[model.text[k]]);
+    }
+    const V = model.V;
+    model.M = model.ids.length - 1;
+    model.rowCounts = new Int32Array(V);
+    model.pairCounts = new Int32Array(V * V);
+    for (let k = 0; k < model.M; k++) {
+      const a = model.ids[k];
+      const b = model.ids[k + 1];
+      model.rowCounts[a]++;
+      model.pairCounts[a * V + b]++;
+    }
+
+    model.baselineLoss = Math.log(V);
+
+    // Exact irreducible bigram conditional entropy floor
+    let floor = 0;
+    for (let i = 0; i < V; i++) {
+      const rc = model.rowCounts[i];
+      if (rc === 0) continue;
+      for (let j = 0; j < V; j++) {
+        const pc = model.pairCounts[i * V + j];
+        if (pc > 0) {
+          floor -= (pc / model.M) * Math.log(pc / rc);
+        }
+      }
+    }
+    model.floorLoss = floor;
+
+    model.W = new Float64Array(V * V);
+    model.P = new Float64Array(V * V);
+    model.grad = new Float64Array(V * V);
+    model.dispW = new Float64Array(V * V);
+    model.dispP = new Float64Array(V * V);
+    model.flash = new Float64Array(V * V);
+
+    resetBigramWeights();
+  }
+
+  function computeForwardAndGrad() {
+    const V = model.V;
+    const M = model.M;
+    const W = model.W;
+    const P = model.P;
+    const grad = model.grad;
+
+    // Row-wise numerically stable softmax
+    for (let i = 0; i < V; i++) {
+      const off = i * V;
+      let mx = -Infinity;
+      for (let j = 0; j < V; j++) {
+        if (W[off + j] > mx) mx = W[off + j];
+      }
+      let sum = 0;
+      for (let j = 0; j < V; j++) {
+        const e = Math.exp(W[off + j] - mx);
+        P[off + j] = e;
+        sum += e;
+      }
+      const inv = 1 / sum;
+      for (let j = 0; j < V; j++) {
+        P[off + j] *= inv;
+      }
+    }
+
+    // Exact cross-entropy loss & analytical gradient:
+    // L = -(1/M) * sum_{k} log(P[x_k, y_k])
+    // dL/dW[i, j] = (count(i) * P[i, j] - count(i, j)) / M
+    let lossSum = 0;
+    const invM = 1 / M;
+    for (let i = 0; i < V; i++) {
+      const off = i * V;
+      const rc = model.rowCounts[i];
+      for (let j = 0; j < V; j++) {
+        const pc = model.pairCounts[off + j];
+        const p = P[off + j];
+        if (pc > 0) {
+          lossSum -= pc * Math.log(Math.max(p, 1e-15));
+        }
+        grad[off + j] = (rc * p - pc) * invM;
+      }
+    }
+    model.loss = lossSum * invM;
+  }
+
+  function resetBigramWeights() {
+    const V = model.V;
+    const rng = mulberry32(421337);
+    for (let k = 0; k < V * V; k++) {
+      // Tiny zero-centered random logits so initial loss sits right at ln(V)
+      model.W[k] = (rng() - 0.5) * 0.14;
+      model.flash[k] = 0;
+    }
+    model.step = 0;
+    computeForwardAndGrad();
+    for (let k = 0; k < V * V; k++) {
+      model.dispW[k] = model.W[k];
+      model.dispP[k] = model.P[k];
+    }
+    model.lossHistory = [{ step: 0, loss: model.loss }];
+  }
+
+  function trainSteps(count) {
+    const V = model.V;
+    const lr = model.lr;
+    for (let s = 0; s < count; s++) {
+      for (let k = 0; k < V * V; k++) {
+        const delta = lr * model.grad[k];
+        model.W[k] -= delta;
+        if (s === count - 1) {
+          model.flash[k] = clamp(Math.abs(delta) * 4.5, 0, 1);
+        }
+      }
+      model.step++;
+      computeForwardAndGrad();
+      model.lossHistory.push({ step: model.step, loss: model.loss });
+      if (model.lossHistory.length > 600) {
+        // Keep history compact while retaining step 0
+        const trimmed = [model.lossHistory[0]];
+        for (let i = 2; i < model.lossHistory.length; i += 2) {
+          trimmed.push(model.lossHistory[i]);
+        }
+        if (trimmed[trimmed.length - 1].step !== model.step) {
+          trimmed.push({ step: model.step, loss: model.loss });
+        }
+        model.lossHistory = trimmed;
+      }
+    }
+    updateTab2DOM();
+    syncTab3ModelUI();
+  }
+
+  // =========================================================================
+  // SECTION 2: LIVE BIGRAM HEATMAP + ONE-HOT EQUIVALENCE UI
+  // =========================================================================
+  const t2 = {
+    mode: 'prob',       // 'prob' | 'logit'
+    selectedRow: 12,    // default 't'
+    hoverRow: -1,
+    hoverCol: -1,
+    autoTrain: false,
+    autoAccum: 0,
+    proofPulse: 1.0,    // animated pulse [0..1] across one_hot @ W
+    gridMeta: { x0: 48, y0: 44, cell: 28 }
+  };
+
+  const canvasHeatmap = document.getElementById('canvas-heatmap');
+  const canvasOneHot = document.getElementById('canvas-onehot');
+  const svgLoss = document.getElementById('svg-loss');
+  const t2ModeProb = document.getElementById('t2-mode-prob');
+  const t2ModeLogit = document.getElementById('t2-mode-logit');
+  const t2Step1Btn = document.getElementById('t2-step1-btn');
+  const t2Step20Btn = document.getElementById('t2-step20-btn');
+  const t2AutoBtn = document.getElementById('t2-auto-btn');
+  const t2ResetBtn = document.getElementById('t2-reset-btn');
+  const t2LrSlider = document.getElementById('t2-lr-slider');
+  const t2LrLabel = document.getElementById('t2-lr-label');
+  const t2CorpusBadge = document.getElementById('t2-corpus-badge');
+  const t2MStep = document.getElementById('t2-m-step');
+  const t2MStatus = document.getElementById('t2-m-status');
+  const t2MLoss = document.getElementById('t2-m-loss');
+  const t2MPpl = document.getElementById('t2-m-ppl');
+  const t2MBase = document.getElementById('t2-m-base');
+  const t2MFloor = document.getElementById('t2-m-floor');
+  const t2MGap = document.getElementById('t2-m-gap');
+  const t2CellHud = document.getElementById('t2-cell-hud');
+  const t2ProofRowLabel = document.getElementById('t2-proof-row-label');
+  const t2EqI = document.getElementById('t2-eq-i');
+  const t2EqI2 = document.getElementById('t2-eq-i2');
+  const t2OneHotVec = document.getElementById('t2-onehot-vec');
+  const t2ProofMatmulDesc = document.getElementById('t2-proof-matmul-desc');
+  const t2ProofDiff = document.getElementById('t2-proof-diff');
+  const t2PulseProofBtn = document.getElementById('t2-pulse-proof-btn');
+
+  function updateTab2DOM() {
+    const V = model.V;
+    t2CorpusBadge.textContent = 'V = ' + V + ' · ' + (V * V) + ' params · ' + model.M + ' bigrams';
+    t2MStep.textContent = String(model.step);
+    t2MLoss.textContent = model.loss.toFixed(4);
+    t2MPpl.textContent = 'perplexity ' + Math.exp(model.loss).toFixed(2);
+    t2MBase.textContent = model.baselineLoss.toFixed(4);
+    t2MFloor.textContent = model.floorLoss.toFixed(4);
+
+    const gap = Math.max(0, model.loss - model.floorLoss);
+    const pct = clamp(1 - gap / Math.max(model.baselineLoss - model.floorLoss, 1e-6), 0, 1) * 100;
+    t2MGap.textContent = pct.toFixed(1) + '% to floor (Δ ' + gap.toFixed(3) + ')';
+    t2MStatus.textContent = model.step === 0 ? 'untrained init' : (gap < 0.03 ? 'near optimum!' : 'descending...');
+
+    renderLossSVG();
+    renderOneHotDOM();
+    updateCellHud();
+  }
+
+  function renderOneHotDOM() {
+    const V = model.V;
+    const row = clamp(t2.selectedRow, 0, V - 1);
+    t2.selectedRow = row;
+    const ch = model.vocab[row];
+
+    t2ProofRowLabel.textContent = 'i = ' + row + ' (' + fmtCharVerbose(ch) + ')';
+    t2EqI.textContent = String(row);
+    t2EqI2.textContent = String(row);
+
+    // Build one_hot(i) chips
+    t2OneHotVec.innerHTML = '';
+    for (let k = 0; k < V; k++) {
+      const cell = document.createElement('div');
+      cell.className = 'oh-cell' + (k === row ? ' hot' : '');
+      cell.innerHTML = '<span>' + (k === row ? '1' : '0') + '</span><span class="oh-ch">' + fmtChar(model.vocab[k]) + '</span>';
+      cell.title = 'Select row ' + k + ' (' + fmtCharVerbose(model.vocab[k]) + ')';
+      cell.style.cursor = 'pointer';
+      cell.addEventListener('click', function () {
+        t2.selectedRow = k;
+        t2.proofPulse = 0;
+        renderOneHotDOM();
+      });
+      t2OneHotVec.appendChild(cell);
+    }
+
+    // Numerically compute one_hot(row) @ W vs W[row] to prove exact equality
+    let maxDiff = 0;
+    for (let j = 0; j < V; j++) {
+      let acc = 0;
+      for (let k = 0; k < V; k++) {
+        const oh = k === row ? 1 : 0;
+        acc += oh * model.W[k * V + j];
+      }
+      const diff = Math.abs(acc - model.W[row * V + j]);
+      if (diff > maxDiff) maxDiff = diff;
+    }
+
+    t2ProofMatmulDesc.textContent = (V - 1) + ' rows × 0 (wasted) + 1 × W[' + row + ']';
+    t2ProofDiff.textContent = 'max |diff| = ' + maxDiff.toFixed(6) + ' (exact)';
+  }
+
+  function updateCellHud() {
+    const V = model.V;
+    const r = t2.hoverRow >= 0 ? t2.hoverRow : t2.selectedRow;
+    const c = t2.hoverCol;
+    if (r < 0 || c < 0) {
+      const ch = model.vocab[t2.selectedRow];
+      const rc = model.rowCounts[t2.selectedRow];
+      t2CellHud.innerHTML =
+        '<span>Selected Row <strong style="color:var(--cyan);">' + fmtCharVerbose(ch) + '</strong> (id ' + t2.selectedRow + ', appears ' + rc + '&times; as input)</span>' +
+        '<span style="color:var(--text-muted);">Hover any cell for logit, prob &amp; exact gradient</span>';
+      return;
+    }
+    const idx = r * V + c;
+    const chA = model.vocab[r];
+    const chB = model.vocab[c];
+    const logit = model.W[idx];
+    const prob = model.P[idx];
+    const grad = model.grad[idx];
+    const pc = model.pairCounts[idx];
+    const rc = model.rowCounts[r];
+    const emp = rc > 0 ? (pc / rc * 100).toFixed(1) + '%' : '—';
+
+    t2CellHud.innerHTML =
+      '<span><strong style="color:var(--cyan);">' + fmtChar(chA) + '</strong> &rarr; <strong style="color:var(--emerald);">' + fmtChar(chB) + '</strong></span>' +
+      '<span>logit: <strong style="color:var(--text);">' + (logit >= 0 ? '+' : '') + logit.toFixed(3) + '</strong></span>' +
+      '<span>P(j|i): <strong style="color:var(--emerald);">' + (prob * 100).toFixed(1) + '%</strong></span>' +
+      '<span>&part;L/&part;W: <strong style="color:' + (grad < 0 ? 'var(--emerald)' : 'var(--rose)') + ';">' + (grad >= 0 ? '+' : '') + grad.toFixed(4) + '</strong></span>' +
+      '<span>corpus: <strong style="color:var(--amber);">' + pc + '/' + rc + ' (' + emp + ')</strong></span>';
+  }
+
+  function renderLossSVG() {
+    const W = 460;
+    const H = 195;
+    const padL = 46;
+    const padR = 16;
+    const padT = 16;
+    const padB = 28;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const hist = model.lossHistory;
+    const maxStep = Math.max(20, hist[hist.length - 1].step);
+    const maxY = Math.max(model.baselineLoss * 1.08, hist[0].loss * 1.05);
+    const minY = Math.max(0, model.floorLoss * 0.72);
+
+    function sx(step) {
+      return padL + (step / maxStep) * plotW;
+    }
+    function sy(loss) {
+      const t = (loss - minY) / Math.max(maxY - minY, 0.1);
+      return padT + plotH * (1 - clamp(t, 0, 1));
+    }
+
+    const baseY = sy(model.baselineLoss);
+    const floorY = sy(model.floorLoss);
+
+    let pts = '';
+    for (let k = 0; k < hist.length; k++) {
+      pts += sx(hist[k].step).toFixed(1) + ',' + sy(hist[k].loss).toFixed(1) + ' ';
+    }
+    const last = hist[hist.length - 1];
+    const lx = sx(last.step);
+    const ly = sy(last.loss);
+
+    const areaPts = sx(hist[0].step).toFixed(1) + ',' + (padT + plotH).toFixed(1) + ' ' +
+      pts + lx.toFixed(1) + ',' + (padT + plotH).toFixed(1);
+
+    // Y ticks
+    const yTicks = [maxY, (maxY + minY) / 2, minY];
+    let gridLines = '';
+    yTicks.forEach(function (v) {
+      const yy = sy(v).toFixed(1);
+      gridLines += '<line x1="' + padL + '" y1="' + yy + '" x2="' + (W - padR) + '" y2="' + yy + '" stroke="#1e293b" stroke-width="1"/>';
+      gridLines += '<text x="' + (padL - 6) + '" y="' + (parseFloat(yy) + 3.5) + '" text-anchor="end" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">' + v.toFixed(2) + '</text>';
+    });
+
+    svgLoss.innerHTML =
+      '<defs>' +
+        '<linearGradient id="lossGrad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>' +
+          '<stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      gridLines +
+      // Axes
+      '<line x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (padT + plotH) + '" stroke="#334155" stroke-width="1"/>' +
+      '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (W - padR) + '" y2="' + (padT + plotH) + '" stroke="#334155" stroke-width="1"/>' +
+      // Baseline ln(V)
+      '<line x1="' + padL + '" y1="' + baseY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + baseY.toFixed(1) + '" stroke="#fb7185" stroke-width="1.3" stroke-dasharray="5,4"/>' +
+      '<text x="' + (W - padR - 2) + '" y="' + (baseY - 4).toFixed(1) + '" text-anchor="end" fill="#fb7185" font-family="ui-monospace, monospace" font-size="9.5">ln(V) = ' + model.baselineLoss.toFixed(2) + '</text>' +
+      // Floor H_min
+      '<line x1="' + padL + '" y1="' + floorY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + floorY.toFixed(1) + '" stroke="#34d399" stroke-width="1.3" stroke-dasharray="5,4"/>' +
+      '<text x="' + (W - padR - 2) + '" y="' + (floorY - 4).toFixed(1) + '" text-anchor="end" fill="#34d399" font-family="ui-monospace, monospace" font-size="9.5">floor H_min = ' + model.floorLoss.toFixed(2) + '</text>' +
+      // Area + curve
+      (hist.length > 1 ? '<polygon points="' + areaPts + '" fill="url(#lossGrad)"/>' : '') +
+      (hist.length > 1 ? '<polyline points="' + pts + '" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' : '') +
+      // Current point
+      '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="4.5" fill="#38bdf8" stroke="#0b1120" stroke-width="2"/>' +
+      // X axis labels
+      '<text x="' + padL + '" y="' + (H - 8) + '" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">step 0</text>' +
+      '<text x="' + (W - padR) + '" y="' + (H - 8) + '" text-anchor="end" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">step ' + maxStep + '</text>';
+  }
+
+  t2ModeProb.addEventListener('click', function () {
+    t2.mode = 'prob';
+    t2ModeProb.classList.add('active');
+    t2ModeLogit.classList.remove('active');
+  });
+
+  t2ModeLogit.addEventListener('click', function () {
+    t2.mode = 'logit';
+    t2ModeLogit.classList.add('active');
+    t2ModeProb.classList.remove('active');
+  });
+
+  t2Step1Btn.addEventListener('click', function () { trainSteps(1); });
+  t2Step20Btn.addEventListener('click', function () { trainSteps(20); });
+
+  t2AutoBtn.addEventListener('click', function () {
+    t2.autoTrain = !t2.autoTrain;
+    t2AutoBtn.innerHTML = t2.autoTrain ? '&#10074;&#10074; Pause Train' : '&#9654; Auto-Train';
+    t2AutoBtn.classList.toggle('primary', t2.autoTrain);
+    t2AutoBtn.classList.toggle('amber', !t2.autoTrain);
+  });
+
+  t2ResetBtn.addEventListener('click', function () {
+    t2.autoTrain = false;
+    t2AutoBtn.innerHTML = '&#9654; Auto-Train';
+    t2AutoBtn.classList.remove('primary');
+    t2AutoBtn.classList.add('amber');
+    resetBigramWeights();
+    updateTab2DOM();
+    syncTab3ModelUI();
+  });
+
+  t2LrSlider.addEventListener('input', function () {
+    model.lr = parseFloat(t2LrSlider.value);
+    t2LrLabel.textContent = model.lr.toFixed(1);
+  });
+
+  t2PulseProofBtn.addEventListener('click', function () {
+    t2.proofPulse = 0;
+  });
+
+  canvasHeatmap.addEventListener('mousemove', function (e) {
+    const rect = canvasHeatmap.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const m = t2.gridMeta;
+    const c = Math.floor((mx - m.x0) / m.cell);
+    const r = Math.floor((my - m.y0) / m.cell);
+    const V = model.V;
+    if (r >= 0 && r < V && c >= -1 && c < V) {
+      t2.hoverRow = r;
+      t2.hoverCol = c >= 0 ? c : -1;
+      canvasHeatmap.style.cursor = 'pointer';
+    } else {
+      t2.hoverRow = -1;
+      t2.hoverCol = -1;
+      canvasHeatmap.style.cursor = 'default';
+    }
+    updateCellHud();
+  });
+
+  canvasHeatmap.addEventListener('mouseleave', function () {
+    t2.hoverRow = -1;
+    t2.hoverCol = -1;
+    updateCellHud();
+  });
+
+  canvasHeatmap.addEventListener('click', function () {
+    if (t2.hoverRow >= 0 && t2.hoverRow < model.V) {
+      t2.selectedRow = t2.hoverRow;
+      t2.proofPulse = 0;
+      renderOneHotDOM();
+      updateCellHud();
+    }
+  });
+
+  function drawTab2Canvases(nowSec, dt) {
+    // Auto-train pacing
+    if (t2.autoTrain) {
+      t2.autoAccum += dt;
+      if (t2.autoAccum >= 0.085) {
+        t2.autoAccum = 0;
+        trainSteps(1);
+      }
+    }
+
+    // Smooth visual interpolation of weights & probabilities + decay flash
+    const V = model.V;
+    const sm = Math.min(1, dt * 15);
+    for (let k = 0; k < V * V; k++) {
+      model.dispW[k] = lerp(model.dispW[k], model.W[k], sm);
+      model.dispP[k] = lerp(model.dispP[k], model.P[k], sm);
+      if (model.flash[k] > 0.005) {
+        model.flash[k] *= Math.pow(0.06, dt);
+      } else {
+        model.flash[k] = 0;
+      }
+    }
+
+    // --- 1. HEATMAP CANVAS ---
+    const fitH = fitCanvas(canvasHeatmap, 470);
+    if (fitH) {
+      const { ctx, w, h } = fitH;
+      ctx.clearRect(0, 0, w, h);
+
+      const padTop = 44;
+      const padLeft = 48;
+      const padRight = 14;
+      const padBottom = 18;
+      const cell = Math.floor(Math.min((w - padLeft - padRight) / V, (h - padTop - padBottom) / V));
+      const gridW = cell * V;
+      const x0 = Math.floor((w - gridW + padLeft - padRight) / 2);
+      const y0 = Math.floor((h - gridW + padTop - padBottom) / 2);
+      t2.gridMeta = { x0, y0, cell };
+
+      // Axis titles
+      ctx.font = '700 10.5px ui-monospace, monospace';
+      ctx.fillStyle = '#34d399';
+      ctx.textAlign = 'center';
+      ctx.fillText('NEXT TOKEN j  (COLUMN)', x0 + gridW / 2, y0 - 24);
+
+      ctx.save();
+      ctx.translate(Math.max(12, x0 - 34), y0 + gridW / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('CURR TOKEN i  (ROW)', 0, 0);
+      ctx.restore();
+
+      // Compute max abs logit for logit color scale
+      let maxAbsLogit = 1.2;
+      for (let k = 0; k < V * V; k++) {
+        const a = Math.abs(model.dispW[k]);
+        if (a > maxAbsLogit) maxAbsLogit = a;
+      }
+
+      // Column headers
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let j = 0; j < V; j++) {
+        const ch = model.vocab[j];
+        const isColH = j === t2.hoverCol;
+        ctx.font = (isColH ? '700' : '600') + ' 12px ui-monospace, monospace';
+        ctx.fillStyle = isColH ? '#34d399' : (ch === ' ' || ch === '\n') ? '#fbbf24' : '#cbd5e1';
+        ctx.fillText(fmtChar(ch), x0 + j * cell + cell / 2, y0 - 10);
+      }
+
+      // Row headers & cells
+      for (let i = 0; i < V; i++) {
+        const ch = model.vocab[i];
+        const isSel = i === t2.selectedRow;
+        const isRowH = i === t2.hoverRow;
+        const ry = y0 + i * cell;
+
+        // Row label pill
+        if (isSel) {
+          roundRect(ctx, x0 - 26, ry + 2, 22, cell - 4, 5);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        ctx.font = (isSel || isRowH ? '700' : '600') + ' 12px ui-monospace, monospace';
+        ctx.fillStyle = isSel ? '#38bdf8' : isRowH ? '#f8fafc' : (ch === ' ' || ch === '\n') ? '#fbbf24' : '#cbd5e1';
+        ctx.fillText(fmtChar(ch), x0 - 15, ry + cell / 2);
+
+        for (let j = 0; j < V; j++) {
+          const idx = i * V + j;
+          const cx = x0 + j * cell;
+          const val = t2.mode === 'prob' ? model.dispP[idx] : model.dispW[idx];
+          const fill = t2.mode === 'prob' ? probColor(val) : logitColor(val, maxAbsLogit);
+
+          roundRect(ctx, cx + 1.2, ry + 1.2, cell - 2.4, cell - 2.4, 4);
+          ctx.fillStyle = fill;
+          ctx.fill();
+
+          // Update flash overlay
+          if (model.flash[idx] > 0.02) {
+            ctx.fillStyle = 'rgba(255, 255, 255, ' + (model.flash[idx] * 0.28).toFixed(3) + ')';
+            ctx.fill();
+          }
+
+          // Subtle gold dot in corner if bigram actually occurs in corpus
+          if (model.pairCounts[idx] > 0) {
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+            ctx.beginPath();
+            ctx.arc(cx + cell - 5, ry + 5, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Value text inside cell
+          if (cell >= 24) {
+            const label = t2.mode === 'prob'
+              ? (val >= 0.995 ? '1.0' : (val * 100 >= 10 ? Math.round(val * 100) + '' : (val * 100).toFixed(0)))
+              : (val >= 0 ? '+' : '') + val.toFixed(1);
+            const bright = t2.mode === 'prob' ? val > 0.32 : Math.abs(val / maxAbsLogit) > 0.55;
+            ctx.font = '600 ' + (cell >= 30 ? 9.5 : 8.5) + 'px ui-monospace, monospace';
+            ctx.fillStyle = bright ? '#0b1120' : 'rgba(226, 232, 240, 0.78)';
+            ctx.fillText(label, cx + cell / 2, ry + cell / 2 + 0.5);
+          }
+
+          // Hover border
+          if (i === t2.hoverRow && j === t2.hoverCol) {
+            roundRect(ctx, cx + 1, ry + 1, cell - 2, cell - 2, 4);
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Glowing border around selected row i
+      const selY = y0 + t2.selectedRow * cell;
+      roundRect(ctx, x0 - 1, selY - 1, gridW + 2, cell + 2, 5);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.7)';
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Tiny legend bottom right
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(
+        (t2.mode === 'prob' ? 'Cell numbers = % probability · ' : 'Cell numbers = raw logit · ') + 'gold dot = observed in corpus',
+        x0 + gridW,
+        h - 4
+      );
+    }
+
+    // --- 2. ONE-HOT EQUIVALENCE PROOF CANVAS ---
+    if (t2.proofPulse < 1) {
+      t2.proofPulse = Math.min(1, t2.proofPulse + dt * 1.15);
+    }
+    const fitO = fitCanvas(canvasOneHot, 175);
+    if (fitO) {
+      const { ctx, w, h } = fitO;
+      ctx.clearRect(0, 0, w, h);
+
+      const row = t2.selectedRow;
+      const padX = 14;
+      const topY = 24;
+      const availH = h - 38;
+
+      // Left block: one_hot(i) as vertical indicator bar (1 x V transposed for visual alignment with rows of W)
+      const vecX = padX + 18;
+      const matX = vecX + 44;
+      const matW = Math.min(148, w * 0.34);
+      const rowH = availH / V;
+      const outX = matX + matW + 40;
+      const outW = Math.max(80, w - outX - padX);
+
+      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText('e[' + row + ']', vecX + 10, 14);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('W (14×14)', matX + matW / 2, 14);
+      ctx.fillStyle = '#34d399';
+      ctx.fillText('Result = W[' + row + ']', outX + outW / 2, 14);
+
+      let maxAbs = 1.0;
+      for (let k = 0; k < V * V; k++) {
+        const a = Math.abs(model.dispW[k]);
+        if (a > maxAbs) maxAbs = a;
+      }
+
+      // Draw each row of one_hot & W
+      for (let i = 0; i < V; i++) {
+        const y = topY + i * rowH;
+        const isHot = i === row;
+
+        // One-hot entry box
+        roundRect(ctx, vecX, y + 0.8, 20, rowH - 1.6, 3);
+        ctx.fillStyle = isHot ? 'rgba(251, 191, 36, 0.32)' : 'rgba(30, 41, 59, 0.55)';
+        ctx.fill();
+        ctx.strokeStyle = isHot ? '#fbbf24' : 'rgba(51, 65, 85, 0.5)';
+        ctx.lineWidth = isHot ? 1.5 : 0.8;
+        ctx.stroke();
+
+        ctx.font = (isHot ? '700' : '500') + ' 8.5px ui-monospace, monospace';
+        ctx.fillStyle = isHot ? '#fbbf24' : '#475569';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isHot ? '1' : '0', vecX + 10, y + rowH / 2);
+
+        // Mini matrix row
+        const cw = matW / V;
+        for (let j = 0; j < V; j++) {
+          const val = model.dispW[i * V + j];
+          ctx.fillStyle = logitColor(val, maxAbs);
+          ctx.globalAlpha = isHot ? 1.0 : 0.16;
+          ctx.fillRect(matX + j * cw + 0.5, y + 0.8, cw - 1, rowH - 1.6);
+        }
+        ctx.globalAlpha = 1.0;
+
+        if (!isHot) {
+          // Subtle strike showing multiplied by 0
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.22)';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(vecX + 22, y + rowH / 2);
+          ctx.lineTo(matX - 4, y + rowH / 2);
+          ctx.stroke();
+        }
+      }
+
+      // Highlighted active row beam
+      const hotY = topY + row * rowH + rowH / 2;
+      roundRect(ctx, matX - 1.5, topY + row * rowH - 0.5, matW + 3, rowH + 1, 3);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Animated beam from 1 -> row i -> output bars
+      const beamP = easeOutCubic(t2.proofPulse);
+      const beamEnd = lerp(vecX + 22, outX - 6, beamP);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(vecX + 22, hotY);
+      ctx.lineTo(Math.min(matX - 3, beamEnd), hotY);
+      ctx.stroke();
+
+      if (beamEnd > matX + matW) {
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(matX + matW + 3, hotY);
+        ctx.lineTo(beamEnd, hotY);
+        ctx.stroke();
+      }
+
+      // Traveling spark
+      const sparkPhase = (nowSec * 0.85) % 1;
+      const sx = lerp(vecX + 22, outX - 6, sparkPhase);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sx, hotY, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.restore();
+
+      // Right side: output 1xV logit vector bars (row W[i])
+      const barStep = availH / V;
+      const midBarX = outX + outW * 0.45;
+      const halfSpan = outW * 0.36;
+
+      // Zero axis
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(midBarX, topY);
+      ctx.lineTo(midBarX, topY + availH);
+      ctx.stroke();
+
+      for (let j = 0; j < V; j++) {
+        const y = topY + j * barStep;
+        const val = model.dispW[row * V + j];
+        const norm = clamp(val / maxAbs, -1, 1);
+        const bw = Math.abs(norm) * halfSpan * beamP;
+        const bx = norm >= 0 ? midBarX : midBarX - bw;
+
+        ctx.fillStyle = norm >= 0 ? '#34d399' : '#fb7185';
+        ctx.fillRect(bx, y + 1.5, Math.max(1.5, bw), Math.max(2, barStep - 3));
+
+        ctx.font = '600 8.5px ui-monospace, monospace';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fmtChar(model.vocab[j]), outX + 10, y + barStep / 2);
+
+        if (outW >= 120) {
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText((val >= 0 ? '+' : '') + val.toFixed(1), outX + outW, y + barStep / 2);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // SECTION 3: ANIMATED AUTOREGRESSIVE SAMPLING LOOP
+  // =========================================================================
+  const t3 = {
+    startId: 12,       // 't'
+    temp: 1.0,
+    sortByProb: true,
+    stream: [12],      // array of token IDs
+    trace: [],         // recent transitions
+    playing: false,
+    playTimer: 0,
+    // Current live distribution for last token
+    probs: [],
+    dispProbs: [],
+    scaledLogits: [],
+    // Multi-phase sampling animation state
+    anim: {
+      active: false,
+      elapsed: 0,
+      duration: 1.15,
+      fromId: 12,
+      u: 0,
+      chosenId: 0,
+      bucketLow: 0,
+      bucketHigh: 0,
+      chosenProb: 0,
+      appended: false,
+      snapshotProbs: null,
+      snapshotOrder: null
+    },
+    lastDart: null
+  };
+
+  const t3ModelBadge = document.getElementById('t3-model-badge');
+  const t3QuickTrainBtn = document.getElementById('t3-quick-train-btn');
+  const t3StepBtn = document.getElementById('t3-step-btn');
+  const t3PlayBtn = document.getElementById('t3-play-btn');
+  const t3ClearBtn = document.getElementById('t3-clear-btn');
+  const t3TempSlider = document.getElementById('t3-temp-slider');
+  const t3TempLabel = document.getElementById('t3-temp-label');
+  const t3TempRegime = document.getElementById('t3-temp-regime');
+  const t3OrderProb = document.getElementById('t3-order-prob');
+  const t3OrderVocab = document.getElementById('t3-order-vocab');
+  const t3CharPicker = document.getElementById('t3-char-picker');
+  const t3EntropyReadout = document.getElementById('t3-entropy-readout');
+  const t3CtxStatus = document.getElementById('t3-ctx-status');
+  const t3StreamTokens = document.getElementById('t3-stream-tokens');
+  const t3TopCand = document.getElementById('t3-top-cand');
+  const t3DartReadout = document.getElementById('t3-dart-readout');
+  const t3RowLabel = document.getElementById('t3-row-label');
+  const t3GenLen = document.getElementById('t3-gen-len');
+  const t3OutputProse = document.getElementById('t3-output-prose');
+  const t3StepTrace = document.getElementById('t3-step-trace');
+
+  const pipeEls = [
+    document.getElementById('pipe-0'),
+    document.getElementById('pipe-1'),
+    document.getElementById('pipe-2'),
+    document.getElementById('pipe-3')
+  ];
+  const pipeTxts = [
+    document.getElementById('pipe-0-txt'),
+    document.getElementById('pipe-1-txt'),
+    document.getElementById('pipe-2-txt'),
+    document.getElementById('pipe-3-txt')
+  ];
+
+  const canvasProbs = document.getElementById('canvas-probs');
+  const canvasCdf = document.getElementById('canvas-cdf');
+  const canvasMiniTable = document.getElementById('canvas-mini-table');
+
+  function computeTempDistribution(rowId, T) {
+    const V = model.V;
+    const off = rowId * V;
+    const scaled = new Float64Array(V);
+    let mx = -Infinity;
+    for (let j = 0; j < V; j++) {
+      const s = model.W[off + j] / T;
+      scaled[j] = s;
+      if (s > mx) mx = s;
+    }
+    const probs = new Float64Array(V);
+    let sum = 0;
+    for (let j = 0; j < V; j++) {
+      const e = Math.exp(scaled[j] - mx);
+      probs[j] = e;
+      sum += e;
+    }
+    let entropyBits = 0;
+    let topId = 0;
+    for (let j = 0; j < V; j++) {
+      probs[j] /= sum;
+      if (probs[j] > 1e-12) entropyBits -= probs[j] * Math.log2(probs[j]);
+      if (probs[j] > probs[topId]) topId = j;
+    }
+    return { probs, scaled, entropyBits, topId };
+  }
+
+  function getOrderForProbs(probs) {
+    const order = [];
+    for (let j = 0; j < model.V; j++) order.push(j);
+    if (t3.sortByProb) {
+      order.sort(function (a, b) { return probs[b] - probs[a]; });
+    }
+    return order;
+  }
+
+  function refreshTab3Distribution() {
+    const currId = t3.stream[t3.stream.length - 1];
+    const dist = computeTempDistribution(currId, t3.temp);
+    t3.probs = dist.probs;
+    t3.scaledLogits = dist.scaled;
+    if (t3.dispProbs.length !== model.V) {
+      t3.dispProbs = Array.from(dist.probs);
+    }
+
+    const eff = Math.pow(2, dist.entropyBits);
+    t3EntropyReadout.textContent = 'H(p) = ' + dist.entropyBits.toFixed(2) + ' bits · eff. choices = ' + eff.toFixed(1);
+    const ch = model.vocab[currId];
+    t3CtxStatus.textContent = 'Active 1-char context: ' + fmtCharVerbose(ch) + ' (id ' + currId + ')';
+    t3RowLabel.textContent = 'Row W[' + fmtChar(ch) + '] (id ' + currId + ')';
+    t3TopCand.textContent = 'top: ' + fmtChar(model.vocab[dist.topId]) + ' (' + (dist.probs[dist.topId] * 100).toFixed(1) + '%)';
+  }
+
+  function syncTab3ModelUI() {
+    t3ModelBadge.textContent = 'Live Model: Step ' + model.step + ' · Loss ' + model.loss.toFixed(3);
+    t3ModelBadge.className = 'badge ' + (model.step === 0 ? 'amber' : 'emerald');
+    refreshTab3Distribution();
+  }
+
+  function buildCharPicker() {
+    t3CharPicker.innerHTML = '';
+    model.vocab.forEach(function (ch, idx) {
+      const b = document.createElement('button');
+      b.className = 'char-pick-btn' + (idx === t3.startId ? ' selected' : '');
+      b.textContent = fmtChar(ch);
+      b.title = 'Start with ' + fmtCharVerbose(ch) + ' (id ' + idx + ')';
+      b.addEventListener('click', function () {
+        t3.startId = idx;
+        resetTab3Stream();
+      });
+      t3CharPicker.appendChild(b);
+    });
+  }
+
+  function resetTab3Stream() {
+    t3.playing = false;
+    t3PlayBtn.innerHTML = '&#9654; Play Stream';
+    t3PlayBtn.classList.remove('amber');
+    t3PlayBtn.classList.add('emerald');
+    t3.anim.active = false;
+    t3.lastDart = null;
+    t3.stream = [t3.startId];
+    t3.trace = [];
+    t3DartReadout.textContent = 'Press "Step 1 Token" to fire dart';
+    setPipelinePhase(-1);
+
+    const btns = t3CharPicker.querySelectorAll('.char-pick-btn');
+    btns.forEach(function (b, idx) {
+      b.classList.toggle('selected', idx === t3.startId);
+    });
+
+    refreshTab3Distribution();
+    renderTab3StreamDOM();
+  }
+
+  function setPipelinePhase(phase) {
+    pipeEls.forEach(function (el, idx) {
+      el.classList.remove('lit', 'lit-amber', 'lit-emerald');
+      if (idx === phase) {
+        if (phase === 2) el.classList.add('lit-amber');
+        else if (phase === 3) el.classList.add('lit-emerald');
+        else el.classList.add('lit');
+      }
+    });
+  }
+
+  function renderTab3StreamDOM() {
+    const len = t3.stream.length;
+    t3GenLen.textContent = String(len);
+
+    // Memory wall token display (show up to last 18 tokens cleanly)
+    t3StreamTokens.innerHTML = '';
+    const maxShow = 18;
+    const startIdx = Math.max(0, len - maxShow);
+
+    if (startIdx > 0) {
+      const ell = document.createElement('span');
+      ell.className = 'mono';
+      ell.style.color = '#64748b';
+      ell.style.fontSize = '12px';
+      ell.style.marginRight = '4px';
+      ell.textContent = '…' + startIdx + ' more';
+      t3StreamTokens.appendChild(ell);
+    }
+
+    for (let k = startIdx; k < len; k++) {
+      const isLast = k === len - 1;
+      if (isLast && len > 1) {
+        const wall = document.createElement('span');
+        wall.className = 'wall-divider';
+        wall.textContent = 'Memory Wall │ Only sees →';
+        t3StreamTokens.appendChild(wall);
+      }
+      const sp = document.createElement('span');
+      const ch = model.vocab[t3.stream[k]];
+      sp.className = 's-tok ' + (isLast ? 'active-ctx' : 'forgotten');
+      sp.textContent = fmtChar(ch);
+      t3StreamTokens.appendChild(sp);
+    }
+
+    // Rendered prose
+    let prose = '';
+    for (let k = 0; k < len; k++) prose += model.vocab[t3.stream[k]];
+    t3OutputProse.textContent = prose;
+    const cur = document.createElement('span');
+    cur.className = 'cursor-blink';
+    t3OutputProse.appendChild(cur);
+    t3OutputProse.scrollTop = t3OutputProse.scrollHeight;
+
+    // Recent trace chips
+    t3StepTrace.innerHTML = '';
+    const recent = t3.trace.slice(-6);
+    recent.forEach(function (tr) {
+      const chip = document.createElement('span');
+      chip.className = 'trace-chip';
+      chip.innerHTML =
+        '<span style="color:var(--cyan);">' + fmtChar(model.vocab[tr.from]) + '</span>' +
+        ' &rarr; <span style="color:var(--emerald); font-weight:700;">' + fmtChar(model.vocab[tr.to]) + '</span>' +
+        ' <span style="color:var(--amber);">u=' + tr.u.toFixed(2) + '</span>' +
+        ' <span style="color:var(--text-muted);">(' + (tr.p * 100).toFixed(0) + '%)</span>';
+      t3StepTrace.appendChild(chip);
+    });
+  }
+
+  function triggerSampleStep(fastMode) {
+    // If an animation is mid-flight, finalize it immediately first
+    if (t3.anim.active && !t3.anim.appended) {
+      finalizeSampleAppend();
+    }
+
+    const fromId = t3.stream[t3.stream.length - 1];
+    const dist = computeTempDistribution(fromId, t3.temp);
+    const order = getOrderForProbs(dist.probs);
+    const u = Math.random();
+
+    let cdf = 0;
+    let chosenId = order[order.length - 1];
+    let bLow = 0;
+    let bHigh = 1;
+    for (let k = 0; k < order.length; k++) {
+      const cid = order[k];
+      const p = dist.probs[cid];
+      if (u <= cdf + p || k === order.length - 1) {
+        chosenId = cid;
+        bLow = cdf;
+        bHigh = Math.min(1, cdf + p);
+        break;
+      }
+      cdf += p;
+    }
+
+    t3.anim = {
+      active: true,
+      elapsed: 0,
+      duration: fastMode ? 0.62 : 1.05,
+      fromId: fromId,
+      u: u,
+      chosenId: chosenId,
+      bucketLow: bLow,
+      bucketHigh: bHigh,
+      chosenProb: dist.probs[chosenId],
+      appended: false,
+      snapshotProbs: Float64Array.from(dist.probs),
+      snapshotOrder: order
+    };
+
+    const chFrom = model.vocab[fromId];
+    const chTo = model.vocab[chosenId];
+    pipeTxts[0].textContent = 'Row W[' + fmtChar(chFrom) + ']';
+    pipeTxts[1].textContent = 'T = ' + t3.temp.toFixed(2);
+    pipeTxts[2].textContent = 'u = ' + u.toFixed(3);
+    pipeTxts[3].textContent = 'Append ' + fmtChar(chTo);
+  }
+
+  function finalizeSampleAppend() {
+    if (t3.anim.appended) return;
+    t3.anim.appended = true;
+    t3.stream.push(t3.anim.chosenId);
+    t3.trace.push({
+      from: t3.anim.fromId,
+      to: t3.anim.chosenId,
+      u: t3.anim.u,
+      p: t3.anim.chosenProb
+    });
+    t3.lastDart = {
+      u: t3.anim.u,
+      chosenId: t3.anim.chosenId,
+      bucketLow: t3.anim.bucketLow,
+      bucketHigh: t3.anim.bucketHigh,
+      chosenProb: t3.anim.chosenProb,
+      probs: t3.anim.snapshotProbs,
+      order: t3.anim.snapshotOrder
+    };
+    const chTo = model.vocab[t3.anim.chosenId];
+    t3DartReadout.textContent =
+      'u = ' + t3.anim.u.toFixed(3) + ' ∈ [' + t3.anim.bucketLow.toFixed(2) + ', ' + t3.anim.bucketHigh.toFixed(2) + ') → ' +
+      fmtCharVerbose(chTo) + ' (' + (t3.anim.chosenProb * 100).toFixed(1) + '%)';
+    refreshTab3Distribution();
+    renderTab3StreamDOM();
+  }
+
+  t3QuickTrainBtn.addEventListener('click', function () {
+    trainSteps(50);
+  });
+
+  t3StepBtn.addEventListener('click', function () {
+    triggerSampleStep(false);
+  });
+
+  t3PlayBtn.addEventListener('click', function () {
+    t3.playing = !t3.playing;
+    t3PlayBtn.innerHTML = t3.playing ? '&#10074;&#10074; Pause Stream' : '&#9654; Play Stream';
+    t3PlayBtn.classList.toggle('amber', t3.playing);
+    t3PlayBtn.classList.toggle('emerald', !t3.playing);
+    if (t3.playing && !t3.anim.active) {
+      t3.playTimer = 0;
+      triggerSampleStep(true);
+    }
+  });
+
+  t3ClearBtn.addEventListener('click', resetTab3Stream);
+
+  t3TempSlider.addEventListener('input', function () {
+    t3.temp = parseFloat(t3TempSlider.value);
+    t3TempLabel.textContent = t3.temp.toFixed(2);
+    if (t3.temp < 0.5) {
+      t3TempRegime.textContent = 'Greedy / Peaked';
+      t3TempRegime.className = 'badge cyan';
+    } else if (t3.temp <= 1.25) {
+      t3TempRegime.textContent = 'Balanced';
+      t3TempRegime.className = 'badge emerald';
+    } else {
+      t3TempRegime.textContent = 'High Entropy';
+      t3TempRegime.className = 'badge rose';
+    }
+    refreshTab3Distribution();
+  });
+
+  t3OrderProb.addEventListener('click', function () {
+    t3.sortByProb = true;
+    t3OrderProb.classList.add('active');
+    t3OrderVocab.classList.remove('active');
+  });
+
+  t3OrderVocab.addEventListener('click', function () {
+    t3.sortByProb = false;
+    t3OrderVocab.classList.add('active');
+    t3OrderProb.classList.remove('active');
+  });
+
+  // Color palette for CDF buckets (deterministic per token ID)
+  const BUCKET_COLORS = [
+    '#38bdf8', '#34d399', '#fbbf24', '#fb7185', '#a78bfa', '#2dd4bf', '#f97316',
+    '#60a5fa', '#4ade80', '#facc15', '#f472b6', '#818cf8', '#22d3ee', '#e879f9'
+  ];
+
+  function drawTab3Canvases(nowSec, dt) {
+    const V = model.V;
+
+    // Advance sampling step animation
+    let animPhase = -1;
+    let dartProgress = 0;
+    let showDart = false;
+    let activeProbs = t3.probs;
+    let activeOrder = getOrderForProbs(t3.probs);
+    let highlightRowId = t3.stream[t3.stream.length - 1];
+    let highlightChosenId = -1;
+
+    if (t3.anim.active) {
+      t3.anim.elapsed += dt;
+      const uT = t3.anim.elapsed / t3.anim.duration;
+      highlightRowId = t3.anim.fromId;
+
+      if (uT < 0.2) {
+        animPhase = 0; // Row lookup
+        activeProbs = t3.anim.snapshotProbs;
+        activeOrder = t3.anim.snapshotOrder;
+      } else if (uT < 0.4) {
+        animPhase = 1; // Softmax / T
+        activeProbs = t3.anim.snapshotProbs;
+        activeOrder = t3.anim.snapshotOrder;
+      } else if (uT < 0.82) {
+        animPhase = 2; // CDF dart flying & landing
+        activeProbs = t3.anim.snapshotProbs;
+        activeOrder = t3.anim.snapshotOrder;
+        showDart = true;
+        dartProgress = clamp((uT - 0.4) / 0.32, 0, 1);
+        if (dartProgress >= 0.92) {
+          highlightChosenId = t3.anim.chosenId;
+        }
+      } else {
+        animPhase = 3; // Append
+        if (!t3.anim.appended) {
+          finalizeSampleAppend();
+        }
+        showDart = true;
+        dartProgress = 1;
+        activeProbs = t3.anim.snapshotProbs;
+        activeOrder = t3.anim.snapshotOrder;
+        highlightChosenId = t3.anim.chosenId;
+        if (uT >= 1.0) {
+          t3.anim.active = false;
+        }
+      }
+      setPipelinePhase(animPhase);
+    } else if (t3.playing) {
+      t3.playTimer += dt;
+      if (t3.playTimer >= 0.14) {
+        t3.playTimer = 0;
+        if (t3.stream.length >= 160) {
+          // Pause automatically after long generation so canvas stays clean
+          t3.playing = false;
+          t3PlayBtn.innerHTML = '&#9654; Play Stream';
+          t3PlayBtn.classList.remove('amber');
+          t3PlayBtn.classList.add('emerald');
+        } else {
+          triggerSampleStep(true);
+        }
+      }
+    }
+
+    // Smooth displayed probabilities
+    const sm = Math.min(1, dt * 16);
+    for (let j = 0; j < V; j++) {
+      t3.dispProbs[j] = lerp(t3.dispProbs[j], activeProbs[j], sm);
+    }
+
+    // --- 1. ANIMATED SOFTMAX PROBABILITY BARS ---
+    const fitP = fitCanvas(canvasProbs, 315);
+    if (fitP) {
+      const { ctx, w, h } = fitP;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 44;
+      const padR = 96;
+      const padT = 12;
+      const padB = 12;
+      const barAreaW = Math.max(80, w - padL - padR);
+      const rowH = (h - padT - padB) / V;
+
+      // Vertical reference lines (25%, 50%, 75%, 100%)
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx.lineWidth = 1;
+      for (let q = 1; q <= 4; q++) {
+        const gx = padL + barAreaW * (q * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(gx, padT);
+        ctx.lineTo(gx, h - padB);
+        ctx.stroke();
+      }
+
+      const displayOrder = t3.anim.active ? activeOrder : getOrderForProbs(t3.probs);
+
+      for (let rank = 0; rank < V; rank++) {
+        const j = displayOrder[rank];
+        const ch = model.vocab[j];
+        const p = t3.dispProbs[j];
+        const y = padT + rank * rowH;
+        const bh = Math.max(8, rowH - 5);
+        const by = y + (rowH - bh) / 2;
+        const bw = Math.max(2, p * barAreaW);
+        const isChosen = j === highlightChosenId;
+
+        // Track
+        roundRect(ctx, padL, by, barAreaW, bh, 4);
+        ctx.fillStyle = isChosen ? 'rgba(52, 211, 153, 0.14)' : 'rgba(30, 41, 59, 0.55)';
+        ctx.fill();
+
+        // Bar fill
+        const col = isChosen ? '#34d399' : BUCKET_COLORS[j % BUCKET_COLORS.length];
+        roundRect(ctx, padL, by, bw, bh, 4);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = isChosen ? 1.0 : (animPhase === 1 ? 0.95 : 0.82);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+
+        if (isChosen) {
+          ctx.strokeStyle = '#d1fae5';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Left char label
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.font = (isChosen ? '700' : '600') + ' 12px ui-monospace, monospace';
+        ctx.fillStyle = isChosen ? '#34d399' : (ch === ' ' || ch === '\n') ? '#fbbf24' : '#e2e8f0';
+        ctx.fillText(fmtChar(ch), padL - 12, y + rowH / 2);
+
+        // Right probability & scaled logit readout
+        ctx.textAlign = 'left';
+        ctx.font = (isChosen ? '700' : '600') + ' 11px ui-monospace, monospace';
+        ctx.fillStyle = isChosen ? '#34d399' : '#cbd5e1';
+        const pctStr = (p * 100).toFixed(1) + '%';
+        ctx.fillText(pctStr, padL + barAreaW + 8, y + rowH / 2);
+
+        const zt = model.W[highlightRowId * V + j] / t3.temp;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 10px ui-monospace, monospace';
+        ctx.fillText((zt >= 0 ? '+' : '') + zt.toFixed(1), padL + barAreaW + 52, y + rowH / 2);
+      }
+    }
+
+    // --- 2. CDF DART / NEEDLE CANVAS ---
+    const fitC = fitCanvas(canvasCdf, 122);
+    if (fitC) {
+      const { ctx, w, h } = fitC;
+      ctx.clearRect(0, 0, w, h);
+
+      const padX = 18;
+      const barY = 52;
+      const barH = 42;
+      const barW = w - padX * 2;
+
+      const cdfProbs = showDart ? t3.anim.snapshotProbs : (t3.lastDart ? t3.lastDart.probs : t3.probs);
+      const cdfOrder = showDart ? t3.anim.snapshotOrder : (t3.lastDart ? t3.lastDart.order : getOrderForProbs(t3.probs));
+      const dartData = showDart ? t3.anim : t3.lastDart;
+
+      // Draw stacked [0, 1] probability buckets
+      let acc = 0;
+      for (let k = 0; k < V; k++) {
+        const j = cdfOrder[k];
+        const p = cdfProbs[j];
+        const bx = padX + acc * barW;
+        const bw = p * barW;
+        const isWin = dartData && j === dartData.chosenId && (!showDart || dartProgress >= 0.9);
+
+        ctx.fillStyle = BUCKET_COLORS[j % BUCKET_COLORS.length];
+        ctx.globalAlpha = isWin ? 1.0 : 0.72;
+        ctx.fillRect(bx, barY, Math.max(0.5, bw - 0.8), barH);
+        ctx.globalAlpha = 1.0;
+
+        if (isWin) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(bx + 1, barY + 1, Math.max(2, bw - 2.5), barH - 2);
+        }
+
+        if (bw >= 20) {
+          ctx.font = '700 11.5px ui-monospace, monospace';
+          ctx.fillStyle = '#0b1120';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(fmtChar(model.vocab[j]), bx + bw / 2, barY + barH / 2);
+        }
+        acc += p;
+      }
+
+      // Outer border
+      roundRect(ctx, padX, barY, barW, barH, 6);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Axis ticks 0.0 .. 1.0
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.textBaseline = 'top';
+      for (let t = 0; t <= 4; t++) {
+        const tx = padX + (t * 0.25) * barW;
+        ctx.textAlign = t === 0 ? 'left' : t === 4 ? 'right' : 'center';
+        ctx.fillText((t * 0.25).toFixed(2), tx, barY + barH + 7);
+      }
+
+      // Animated Dart / Needle landing at u
+      if (dartData) {
+        const pEase = showDart ? easeOutBack(dartProgress) : 1;
+        const targetX = padX + dartData.u * barW;
+        // Sweep horizontally slightly from 0 and drop vertically onto the bucket
+        const curX = showDart ? lerp(padX + barW * 0.1, targetX, easeOutCubic(dartProgress)) : targetX;
+        const tipY = showDart ? lerp(10, barY + 2, clamp(pEase, 0, 1.05)) : barY + 2;
+
+        // Impact ripple when landed
+        if (!showDart || dartProgress >= 0.88) {
+          const pulse = showDart ? (dartProgress - 0.88) / 0.12 : ((nowSec * 1.1) % 1);
+          ctx.beginPath();
+          ctx.arc(targetX, barY + barH / 2, 6 + pulse * 18, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(251, 191, 36, ' + (1 - pulse).toFixed(2) + ')';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Needle vertical guide through bar
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(curX, tipY);
+        ctx.lineTo(curX, barY + barH);
+        ctx.stroke();
+
+        // Dart triangle head
+        ctx.save();
+        ctx.fillStyle = '#fbbf24';
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(curX, tipY + 4);
+        ctx.lineTo(curX - 7, tipY - 10);
+        ctx.lineTo(curX + 7, tipY - 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Floating pill u = ...
+        const label = 'u = ' + dartData.u.toFixed(3);
+        const pillX = clamp(curX, padX + 42, w - padX - 42);
+        roundRect(ctx, pillX - 38, 6, 76, 20, 5);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.font = '700 10.5px ui-monospace, monospace';
+        ctx.fillStyle = '#fef3c7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, pillX, 16);
+      }
+    }
+
+    // --- 3. MINI V x V TABLE ROW SPOTLIGHT ---
+    const fitM = fitCanvas(canvasMiniTable, 235);
+    if (fitM) {
+      const { ctx, w, h } = fitM;
+      ctx.clearRect(0, 0, w, h);
+
+      const padT = 22;
+      const padL = 28;
+      const padR = 14;
+      const padB = 12;
+      const cell = Math.floor(Math.min((w - padL - padR) / V, (h - padT - padB) / V));
+      const gridW = cell * V;
+      const x0 = Math.floor((w - gridW + padL - padR) / 2);
+      const y0 = Math.floor((h - gridW + padT - padB) / 2);
+
+      // Column headers
+      ctx.font = '600 9.5px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let j = 0; j < V; j++) {
+        ctx.fillStyle = j === highlightChosenId ? '#34d399' : '#94a3b8';
+        ctx.fillText(fmtChar(model.vocab[j]), x0 + j * cell + cell / 2, y0 - 9);
+      }
+
+      for (let i = 0; i < V; i++) {
+        const isActive = i === highlightRowId;
+        const ry = y0 + i * cell;
+        ctx.fillStyle = isActive ? '#38bdf8' : '#64748b';
+        ctx.font = (isActive ? '700' : '500') + ' 9.5px ui-monospace, monospace';
+        ctx.fillText(fmtChar(model.vocab[i]), x0 - 11, ry + cell / 2);
+
+        for (let j = 0; j < V; j++) {
+          const p = isActive ? activeProbs[j] : model.P[i * V + j];
+          ctx.fillStyle = probColor(p);
+          ctx.globalAlpha = isActive ? 1.0 : 0.28;
+          ctx.fillRect(x0 + j * cell + 0.8, ry + 0.8, cell - 1.6, cell - 1.6);
+        }
+        ctx.globalAlpha = 1.0;
+      }
+
+      // Highlighted active row beam
+      const ay = y0 + highlightRowId * cell;
+      roundRect(ctx, x0 - 1, ay - 1, gridW + 2, cell + 2, 4);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = animPhase === 0 ? 2.6 : 1.8;
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.75)';
+      ctx.shadowBlur = animPhase === 0 ? 14 : 6;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Chosen cell highlight inside active row
+      if (highlightChosenId >= 0) {
+        const cx = x0 + highlightChosenId * cell;
+        roundRect(ctx, cx, ay, cell, cell, 3);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // =========================================================================
+  // MASTER 60FPS ANIMATION LOOP
+  // =========================================================================
+  let lastTs = performance.now();
+
+  function tick(ts) {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    const nowSec = ts / 1000;
+
+    if (activeTab === 'tab-shift') {
+      drawTab1Canvas(nowSec, dt);
+    } else if (activeTab === 'tab-train') {
+      drawTab2Canvases(nowSec, dt);
+    } else if (activeTab === 'tab-sample') {
+      drawTab3Canvases(nowSec, dt);
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // =========================================================================
+  // INITIALIZATION
+  // =========================================================================
+  rebuildT1Data();
+  initBigramModelData();
+  // Default selected row = 't'
+  t2.selectedRow = model.stoi['t'] !== undefined ? model.stoi['t'] : 0;
+  t3.startId = t2.selectedRow;
+  t3.stream = [t3.startId];
+  buildCharPicker();
+  updateTab2DOM();
+  syncTab3ModelUI();
+  renderTab3StreamDOM();
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

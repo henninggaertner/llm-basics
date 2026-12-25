@@ -1,0 +1,3518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Section 3: Looped Latent-Space Reasoning — Interactive Visualizer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-deep: #0b1120;
+    --card: #1e293b;
+    --card-alt: #162033;
+    --border: #334155;
+    --border-strong: #475569;
+    --text: #f1f5f9;
+    --text-dim: #cbd5e1;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.14);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 10px 30px rgba(2, 6, 23, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 12% 0%, #172554 0%, var(--bg) 38%, var(--bg-deep) 100%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 20px 20px 64px;
+  }
+
+  /* Header */
+  .top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .hub-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13px;
+    font-family: var(--mono);
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(51, 65, 85, 0.8);
+    background: rgba(15, 23, 42, 0.6);
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .hub-link:hover {
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.5);
+    background: rgba(56, 189, 248, 0.08);
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .brand-kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: clamp(22px, 3vw, 31px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+    max-width: 720px;
+  }
+
+  .status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-family: var(--mono);
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.85);
+    color: var(--text-dim);
+  }
+
+  .pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+
+  .pill.emerald {
+    border-color: rgba(52, 211, 153, 0.45);
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+  .pill.emerald .dot { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+
+  .pill.amber {
+    border-color: rgba(251, 191, 36, 0.45);
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .pill.amber .dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  .pill.rose {
+    border-color: rgba(251, 113, 133, 0.45);
+    background: var(--rose-soft);
+    color: var(--rose);
+  }
+  .pill.rose .dot { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+  .pill.cyan {
+    border-color: rgba(56, 189, 248, 0.45);
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  /* Cards & Sections */
+  .section {
+    margin-bottom: 18px;
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+
+  .section-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--cyan-soft);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .section-note {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .card {
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.94) 0%, rgba(22, 32, 51, 0.96) 100%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(51, 65, 85, 0.75);
+    background: rgba(15, 23, 42, 0.35);
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  .card-body {
+    padding: 14px 16px;
+  }
+
+  /* 1. Side-by-Side Architecture Comparison */
+  .arch-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .arch-svg-wrap {
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: var(--radius-sm);
+    padding: 6px;
+    position: relative;
+  }
+
+  .arch-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .arch-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .metric-box {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+  }
+
+  .metric-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  .metric-val {
+    font-size: 13.5px;
+    font-weight: 700;
+    font-family: var(--mono);
+    margin-top: 2px;
+    color: var(--text);
+  }
+
+  .metric-val.cyan { color: var(--cyan); }
+  .metric-val.emerald { color: var(--emerald); }
+  .metric-val.amber { color: var(--amber); }
+  .metric-val.rose { color: var(--rose); }
+
+  /* 2. Interactive Controls Deck */
+  .controls-deck {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .control-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .group-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-right: 2px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.75);
+    color: var(--text-dim);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.14s ease;
+    user-select: none;
+  }
+
+  .btn:hover {
+    border-color: var(--border-strong);
+    background: rgba(30, 41, 59, 0.95);
+    color: var(--text);
+  }
+
+  .btn:active {
+    transform: translateY(1px);
+  }
+
+  .btn.active {
+    border-color: rgba(56, 189, 248, 0.65);
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+  }
+
+  .btn.primary {
+    border-color: rgba(56, 189, 248, 0.7);
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(56, 189, 248, 0.12));
+    color: #e0f2fe;
+  }
+
+  .btn.primary:hover {
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.34), rgba(56, 189, 248, 0.18));
+  }
+
+  .btn.emerald-active {
+    border-color: rgba(52, 211, 153, 0.65);
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+
+  .btn.amber-active {
+    border-color: rgba(251, 191, 36, 0.65);
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .btn.rose-active {
+    border-color: rgba(251, 113, 133, 0.65);
+    background: var(--rose-soft);
+    color: var(--rose);
+  }
+
+  .segmented {
+    display: inline-flex;
+    background: rgba(11, 17, 32, 0.85);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .segmented .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: all 0.15s ease;
+  }
+
+  .segmented .seg-btn:hover {
+    color: var(--text);
+  }
+
+  .segmented .seg-btn.active {
+    background: rgba(56, 189, 248, 0.2);
+    color: var(--cyan);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+  }
+
+  .segmented .seg-btn.active.amber {
+    background: rgba(251, 191, 36, 0.18);
+    color: var(--amber);
+    box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.45);
+  }
+
+  .segmented .seg-btn.active.emerald {
+    background: rgba(52, 211, 153, 0.18);
+    color: var(--emerald);
+    box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
+  }
+
+  /* Toggle Switch */
+  .toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: rgba(11, 17, 32, 0.7);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .toggle-pill.on {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.08);
+  }
+
+  .toggle-pill.off {
+    border-color: rgba(251, 113, 133, 0.55);
+    background: rgba(251, 113, 133, 0.08);
+  }
+
+  .switch-track {
+    width: 34px;
+    height: 18px;
+    border-radius: 999px;
+    background: #334155;
+    position: relative;
+    transition: background 0.18s ease;
+    flex-shrink: 0;
+  }
+
+  .toggle-pill.on .switch-track {
+    background: var(--cyan);
+  }
+
+  .toggle-pill.off .switch-track {
+    background: rgba(251, 113, 133, 0.55);
+  }
+
+  .switch-knob {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #f8fafc;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    transition: transform 0.18s ease;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  }
+
+  .toggle-pill.on .switch-knob {
+    transform: translateX(16px);
+  }
+
+  .toggle-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .toggle-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .toggle-desc {
+    font-size: 10.5px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+  }
+
+  /* Loop Budget Slider + Zone Bar */
+  .budget-panel {
+    background: rgba(11, 17, 32, 0.72);
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+
+  .budget-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .budget-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .budget-val {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--cyan);
+  }
+
+  .budget-step-tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .slider-wrap {
+    position: relative;
+    padding-top: 4px;
+    padding-bottom: 2px;
+  }
+
+  input[type="range"].loop-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+      rgba(56, 189, 248, 0.85) 0%,
+      rgba(56, 189, 248, 0.85) 33.33%,
+      rgba(251, 191, 36, 0.85) 33.34%,
+      rgba(52, 211, 153, 0.85) 100%);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"].loop-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #f8fafc;
+    border: 3px solid var(--cyan);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+
+  input[type="range"].loop-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+  }
+
+  input[type="range"].loop-slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #f8fafc;
+    border: 3px solid var(--cyan);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+    cursor: pointer;
+  }
+
+  .zone-bar {
+    position: relative;
+    display: grid;
+    grid-template-columns: 5fr 10fr;
+    margin-top: 8px;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .zone-train {
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: var(--cyan);
+    padding: 3px 8px;
+    border-radius: 5px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .zone-extrap {
+    background: linear-gradient(90deg, rgba(251, 191, 36, 0.12), rgba(52, 211, 153, 0.12));
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    color: var(--amber);
+    padding: 3px 8px;
+    border-radius: 5px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .dstar-marker {
+    position: absolute;
+    top: -19px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: left 0.2s ease;
+  }
+
+  .dstar-flag {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--emerald);
+    color: #022c22;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(52, 211, 153, 0.45);
+  }
+
+  .dstar-stem {
+    width: 2px;
+    height: 10px;
+    background: var(--emerald);
+  }
+
+  /* 3. Three Synchronized Diagnostic Panels */
+  .diag-grid {
+    display: grid;
+    grid-template-columns: 1.18fr 1fr 1.05fr;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .diag-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .diag-card .card-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .canvas-box canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .graph-canvas-box {
+    height: 332px;
+    cursor: pointer;
+  }
+
+  .traj-canvas-box {
+    height: 332px;
+  }
+
+  .canvas-overlay-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.84);
+    border: 1px solid rgba(51, 65, 85, 0.85);
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .canvas-overlay-right {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(51, 65, 85, 0.85);
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .diag-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  .mini-stat {
+    color: var(--text-dim);
+  }
+
+  .mini-stat strong {
+    color: var(--text);
+  }
+
+  /* Logit Lens Bars + Sparkline */
+  .logit-box {
+    background: var(--bg-deep);
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: var(--radius-sm);
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .logit-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 3px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .logit-row {
+    display: grid;
+    grid-template-columns: 74px 1fr 44px;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .logit-lbl {
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .logit-row.is-true .logit-lbl {
+    color: var(--emerald);
+    font-weight: 700;
+  }
+
+  .logit-track {
+    height: 11px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(51, 65, 85, 0.55);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .logit-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.55), var(--cyan));
+    transition: width 0.08s linear;
+  }
+
+  .logit-row.is-true .logit-fill {
+    background: linear-gradient(90deg, rgba(52, 211, 153, 0.65), var(--emerald));
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.45);
+  }
+
+  .logit-row.is-drifted .logit-fill {
+    background: linear-gradient(90deg, rgba(251, 113, 133, 0.55), var(--rose));
+  }
+
+  .logit-pct {
+    text-align: right;
+    color: var(--text-dim);
+  }
+
+  .logit-row.is-true .logit-pct {
+    color: var(--emerald);
+    font-weight: 700;
+  }
+
+  .spark-box {
+    height: 108px;
+    position: relative;
+  }
+
+  /* 4. L4 GPU Reality Check — Truncated BPTT */
+  .bptt-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .bptt-strip-wrap {
+    background: var(--bg-deep);
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: var(--radius-sm);
+    padding: 14px 14px 12px;
+    overflow-x: auto;
+  }
+
+  .bptt-strip-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  .bptt-chain {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: max-content;
+    padding: 6px 2px 4px;
+  }
+
+  .bptt-node {
+    width: 58px;
+    border-radius: 8px;
+    padding: 7px 4px;
+    text-align: center;
+    font-family: var(--mono);
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.55);
+    color: var(--text-muted);
+    transition: all 0.22s ease;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .bptt-node .bn-top {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .bptt-node .bn-sub {
+    font-size: 9.5px;
+    margin-top: 2px;
+    opacity: 0.85;
+  }
+
+  .bptt-node.active-grad {
+    border-color: rgba(251, 191, 36, 0.75);
+    background: linear-gradient(180deg, rgba(251, 191, 36, 0.2), rgba(251, 191, 36, 0.08));
+    color: var(--amber);
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.16);
+  }
+
+  .bptt-node.detached {
+    border-color: rgba(51, 65, 85, 0.7);
+    background: rgba(15, 23, 42, 0.7);
+    color: #64748b;
+  }
+
+  .bptt-node.is-current {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+
+  .bptt-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    flex-shrink: 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.1;
+  }
+
+  .bptt-link .fwd { color: #64748b; }
+  .bptt-link .bwd { color: var(--amber); font-weight: 700; }
+  .bptt-link.no-grad .bwd { color: transparent; }
+
+  .detach-gate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+    margin: 0 4px;
+    border-radius: 8px;
+    border: 1px dashed rgba(56, 189, 248, 0.7);
+    background: rgba(56, 189, 248, 0.1);
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+    gap: 2px;
+  }
+
+  .loss-node {
+    padding: 7px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .vram-grid {
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .vram-bar-panel {
+    background: rgba(11, 17, 32, 0.72);
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+
+  .vram-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .vram-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .vram-num {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .vram-track-outer {
+    position: relative;
+    height: 26px;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .vram-seg-base {
+    height: 100%;
+    background: linear-gradient(90deg, #334155, #475569);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: width 0.25s ease;
+  }
+
+  .vram-seg-act {
+    height: 100%;
+    background: linear-gradient(90deg, rgba(251, 191, 36, 0.8), #f59e0b);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #1e1b04;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+
+  .vram-seg-act.oom {
+    background: linear-gradient(90deg, #f43f5e, #fb7185);
+    color: #fff1f2;
+    animation: oomPulse 1s ease-in-out infinite;
+  }
+
+  .vram-seg-act.safe {
+    background: linear-gradient(90deg, #10b981, #34d399);
+    color: #022c22;
+  }
+
+  @keyframes oomPulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.22); }
+  }
+
+  .vram-scale {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  .vram-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .callout-note {
+    font-size: 12px;
+    color: var(--text-dim);
+    background: rgba(15, 23, 42, 0.55);
+    border-left: 3px solid var(--cyan);
+    padding: 8px 12px;
+    border-radius: 0 6px 6px 0;
+  }
+
+  @media (max-width: 1080px) {
+    .diag-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .diag-grid > :last-child {
+      grid-column: 1 / -1;
+    }
+    .arch-grid {
+      grid-template-columns: 1fr;
+    }
+    .vram-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .diag-grid {
+      grid-template-columns: 1fr;
+    }
+    .arch-metrics {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="top-nav">
+    <a class="hub-link" href="./index.html">← Visual Lab Hub</a>
+    <span class="mono" style="font-size: 11.5px; color: var(--text-muted);">60fps Vanilla Lab · Zero Dependencies</span>
+  </div>
+
+  <header class="header">
+    <div class="brand">
+      <div class="brand-kicker">Section 3 · Test-Time Compute &amp; Recurrent Depth</div>
+      <h1>Looped Latent-Space Reasoning</h1>
+      <p class="brand-sub">
+        Huginn-style recurrent-depth transformers decouple <strong>parameter count</strong> from <strong>reasoning depth</strong> by orbiting a single weight-tied Core block <span class="mono">R</span> times with Prelude input injection.
+      </p>
+    </div>
+    <div class="status-strip">
+      <div class="pill cyan" id="pillLoop"><span class="dot"></span><span id="pillLoopText">r = 0 / 12</span></div>
+      <div class="pill" id="pillDist"><span class="dot"></span><span id="pillDistText">True d* = 9 hops</span></div>
+      <div class="pill amber" id="pillPhase"><span class="dot"></span><span id="pillPhaseText">Extrapolation Ready</span></div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: SIDE-BY-SIDE ARCHITECTURE COMPARISON -->
+  <section class="section">
+    <div class="section-head">
+      <div class="section-title">
+        <span class="section-num">1</span>
+        Architecture Comparison: Fixed Depth vs. Recurrent-Depth Looped Transformer
+      </div>
+      <div class="section-note">Live animated forward pass synced to loop <span class="mono" id="archSyncNote">r = 0</span></div>
+    </div>
+
+    <div class="arch-grid">
+      <!-- Left: Standard 6-Layer Transformer -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Standard Fixed 6-Layer Transformer</div>
+          <span class="pill rose" id="fixedStatusPill" style="padding: 3px 9px; font-size: 11px;">Depth Ceiling: 6 Hops</span>
+        </div>
+        <div class="card-body">
+          <div class="arch-svg-wrap">
+            <svg id="svgFixed" class="arch-svg" viewBox="0 0 580 188" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="glowCyan" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="3.5" result="blur" />
+                  <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+                <filter id="glowRose" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="3.5" result="blur" />
+                  <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+                <filter id="glowEmerald" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+              </defs>
+
+              <!-- Subtle grid lines -->
+              <line x1="16" y1="92" x2="564" y2="92" stroke="#1e293b" stroke-width="2" />
+
+              <!-- Input x0 -->
+              <rect x="14" y="64" width="52" height="56" rx="8" fill="#162033" stroke="#475569" stroke-width="1.5" />
+              <text x="40" y="88" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11" font-weight="700">Embed</text>
+              <text x="40" y="105" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="11">x₀</text>
+
+              <!-- Arrows and 6 Distinct Blocks B1..B6 -->
+              <g id="fixedBlocksGroup">
+                <!-- B1 -->
+                <line x1="66" y1="92" x2="82" y2="92" stroke="#475569" stroke-width="2" />
+                <rect id="fBlock1" x="82" y="56" width="54" height="72" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                <text x="109" y="86" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">B₁</text>
+                <text x="109" y="104" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">θ₁</text>
+
+                <!-- B2 -->
+                <line x1="136" y1="92" x2="152" y2="92" stroke="#475569" stroke-width="2" />
+                <rect id="fBlock2" x="152" y="56" width="54" height="72" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                <text x="179" y="86" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">B₂</text>
+                <text x="179" y="104" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">θ₂</text>
+
+                <!-- B3 -->
+                <line x1="206" y1="92" x2="222" y2="92" stroke="#475569" stroke-width="2" />
+                <rect id="fBlock3" x="222" y="56" width="54" height="72" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                <text x="249" y="86" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">B₃</text>
+                <text x="249" y="104" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">θ₃</text>
+
+                <!-- B4 -->
+                <line x1="276" y1="92" x2="292" y2="92" stroke="#475569" stroke-width="2" />
+                <rect id="fBlock4" x="292" y="56" width="54" height="72" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                <text x="319" y="86" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">B₄</text>
+                <text x="319" y="104" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">θ₄</text>
+
+                <!-- B5 -->
+                <line x1="346" y1="92" x2="362" y2="92" stroke="#475569" stroke-width="2" />
+                <rect id="fBlock5" x="362" y="56" width="54" height="72" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                <text x="389" y="86" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">B₅</text>
+                <text x="389" y="104" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">θ₅</text>
+
+                <!-- B6 -->
+                <line x1="416" y1="92" x2="432" y2="92" stroke="#475569" stroke-width="2" />
+                <rect id="fBlock6" x="432" y="56" width="54" height="72" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+                <text x="459" y="86" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">B₆</text>
+                <text x="459" y="104" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">θ₆</text>
+              </g>
+
+              <!-- Wall / Output -->
+              <line x1="486" y1="92" x2="508" y2="92" stroke="#475569" stroke-width="2" />
+              <line id="fixedWall" x1="498" y1="42" x2="498" y2="142" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="5 4" opacity="0.9" />
+              <rect id="fixedHead" x="510" y="64" width="56" height="56" rx="8" fill="#162033" stroke="#475569" stroke-width="1.5" />
+              <text x="538" y="88" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="11" font-weight="700">Head</text>
+              <text id="fixedHeadSub" x="538" y="105" text-anchor="middle" fill="#fb7185" font-family="monospace" font-size="10">Halt L=6</text>
+
+              <!-- Animated pulse dot -->
+              <circle id="fixedPulse" cx="40" cy="92" r="7" fill="#38bdf8" filter="url(#glowCyan)" />
+
+              <!-- Bottom status banner -->
+              <rect id="fixedBannerBg" x="82" y="146" width="404" height="28" rx="6" fill="rgba(251,113,133,0.12)" stroke="rgba(251,113,133,0.45)" stroke-width="1" />
+              <text id="fixedBannerText" x="284" y="164" text-anchor="middle" fill="#fb7185" font-family="monospace" font-size="11" font-weight="700">
+                6 distinct weight sets (θ₁..θ₆) · Hard ceiling at 6 hops!
+              </text>
+
+              <!-- Top label -->
+              <text x="284" y="26" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="11">
+                6× Core Parameters · Fixed Depth (No Test-Time Scaling)
+              </text>
+            </svg>
+          </div>
+
+          <div class="arch-metrics">
+            <div class="metric-box">
+              <div class="metric-label">Core Params</div>
+              <div class="metric-val rose">6.0× (θ₁..θ₆)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Compute Depth</div>
+              <div class="metric-val">Fixed L = 6</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">On Current Task</div>
+              <div class="metric-val rose" id="fixedTaskVerdict">FAILS (d*=9 &gt; 6)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Recurrent-Depth Looped Transformer -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Recurrent-Depth Looped Transformer (Huginn-Style)</div>
+          <span class="pill emerald" id="loopedStatusPill" style="padding: 3px 9px; font-size: 11px;">83% Fewer Core Params</span>
+        </div>
+        <div class="card-body">
+          <div class="arch-svg-wrap">
+            <svg id="svgLooped" class="arch-svg" viewBox="0 0 580 188" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="glowAmber" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+                <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+                </marker>
+                <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+                </marker>
+                <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+                </marker>
+              </defs>
+
+              <!-- Prelude block -->
+              <rect x="20" y="64" width="84" height="58" rx="9" fill="#162033" stroke="#38bdf8" stroke-width="1.6" />
+              <text x="62" y="88" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">Prelude</text>
+              <text x="62" y="106" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="10.5">embed → x₀</text>
+
+              <!-- Entry wire Prelude -> Core -->
+              <line x1="104" y1="93" x2="210" y2="93" stroke="#64748b" stroke-width="2" marker-end="url(#arrowSlate)" />
+
+              <!-- Input Injection rail (x0 fed into every loop!) -->
+              <path id="injRailPath" d="M 62 64 L 62 28 L 288 28 L 288 53" fill="none" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrowCyan)" />
+              <rect id="injLabelBg" x="116" y="14" width="144" height="22" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1" />
+              <text id="injLabelText" x="188" y="29" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="10.5" font-weight="700">Input Injection (+x₀)</text>
+              <circle id="injPulse" cx="150" cy="28" r="4.5" fill="#38bdf8" filter="url(#glowCyan)" />
+
+              <!-- Orbit Ring around Core -->
+              <rect id="orbitTrack" x="186" y="45" width="204" height="106" rx="53" fill="none" stroke="#334155" stroke-width="2.5" stroke-dasharray="6 4" />
+              <!-- Active orbit glow ring -->
+              <rect id="orbitGlow" x="186" y="45" width="204" height="106" rx="53" fill="none" stroke="#38bdf8" stroke-width="2.5" opacity="0.45" />
+
+              <!-- Shared Weight-Tied Core Block -->
+              <rect id="coreRect" x="218" y="58" width="140" height="72" rx="11" fill="#1e293b" stroke="#38bdf8" stroke-width="2.2" />
+              <text x="288" y="83" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12.5" font-weight="700">Shared Core</text>
+              <text x="288" y="100" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="11">f_θ(h_{r-1}, x₀)</text>
+              <text id="coreLoopBadge" x="288" y="118" text-anchor="middle" fill="#fbbf24" font-family="monospace" font-size="11" font-weight="700">Loop r = 0 / 12</text>
+
+              <!-- Recurrence label at bottom of orbit -->
+              <rect x="235" y="141" width="106" height="20" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1" />
+              <text id="orbitCountText" x="288" y="155" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10.5" font-weight="700">× R Tied Loops</text>
+
+              <!-- Exit wire Core -> Coda -->
+              <line id="codaWire" x1="358" y1="93" x2="466" y2="93" stroke="#64748b" stroke-width="2" marker-end="url(#arrowEmerald)" />
+              <text id="codaReadoutText" x="414" y="83" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">h_r → logits</text>
+
+              <!-- Coda block -->
+              <rect id="codaRect" x="472" y="64" width="88" height="58" rx="9" fill="#162033" stroke="#34d399" stroke-width="1.6" />
+              <text x="516" y="88" text-anchor="middle" fill="#f1f5f9" font-family="monospace" font-size="12" font-weight="700">Coda</text>
+              <text x="516" y="106" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10.5">unembed</text>
+
+              <!-- Orbiting energy pulse -->
+              <circle id="loopOrbitPulse" cx="288" cy="45" r="8" fill="#38bdf8" filter="url(#glowCyan)" />
+              <circle id="loopOrbitTrail1" cx="288" cy="45" r="5" fill="#38bdf8" opacity="0.45" />
+              <circle id="loopOrbitTrail2" cx="288" cy="45" r="3" fill="#38bdf8" opacity="0.22" />
+
+              <!-- Bottom status text -->
+              <text id="loopedFooterText" x="288" y="179" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="11" font-weight="600">
+                1× Core Weights (θ_core) · Dynamic Test-Time Compute R = 1..16
+              </text>
+            </svg>
+          </div>
+
+          <div class="arch-metrics">
+            <div class="metric-box">
+              <div class="metric-label">Core Params</div>
+              <div class="metric-val emerald">1.0× (83% Saved)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Active Compute</div>
+              <div class="metric-val cyan" id="loopedDepthMetric">R = 12 Loops</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">On Current Task</div>
+              <div class="metric-val emerald" id="loopedTaskVerdict">SOLVES AT r = 9</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: INTERACTIVE MULTI-HOP SANDBOX CONTROLS -->
+  <section class="section">
+    <div class="section-head">
+      <div class="section-title">
+        <span class="section-num">2</span>
+        Multi-Hop Latent Reasoning Sandbox Controls
+      </div>
+      <div class="section-note">Click any graph node below to move <strong>Start (S)</strong> or <strong>Target (T)</strong> · Real BFS computes true <span class="mono">d*</span></div>
+    </div>
+
+    <div class="card">
+      <div class="controls-deck">
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="group-label">Graph Preset</span>
+            <button class="btn" id="btnPresetChain" data-preset="chain">Chain (6-hop)</button>
+            <button class="btn" id="btnPresetMaze" data-preset="maze">Branching Maze (4-hop)</button>
+            <button class="btn active" id="btnPresetSpiral" data-preset="spiral">Deep Spiral (9-hop Extrap!)</button>
+          </div>
+
+          <div class="control-group">
+            <span class="group-label">Node Click Sets</span>
+            <div class="segmented" id="clickModeGroup">
+              <button class="seg-btn active" id="btnModeStart" data-mode="start">Start (S)</button>
+              <button class="seg-btn" id="btnModeTarget" data-mode="target">Target (T)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="group-label">Playback</span>
+            <button class="btn primary" id="btnPlayPause">▶ Play</button>
+            <button class="btn" id="btnStep">Step +1</button>
+            <button class="btn" id="btnReset">↺ Reset</button>
+          </div>
+
+          <div class="toggle-pill on" id="toggleInjection" role="switch" aria-checked="true" tabindex="0">
+            <div class="switch-track"><div class="switch-knob"></div></div>
+            <div class="toggle-text">
+              <span class="toggle-title">Input Injection (<span class="mono">x₀</span> fed into every loop)</span>
+              <span class="toggle-desc" id="injectionDesc">ON · Anchors latent state to Prelude — stable fixed point</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loop Budget R Slider with Training vs Extrapolation Zone Bar -->
+        <div class="budget-panel">
+          <div class="budget-top">
+            <div class="budget-readout">
+              <span class="group-label" style="margin:0;">Loop Budget R</span>
+              <span class="budget-val" id="budgetValue">R = 12</span>
+              <span class="budget-step-tag" id="currentStepTag">Current r = 0 / 12</span>
+            </div>
+            <div class="mono" style="font-size: 11.5px; color: var(--text-muted);" id="zoneStatusText">
+              Mode: <strong style="color: var(--amber);">Test-Time Extrapolation (+6 beyond training)</strong>
+            </div>
+          </div>
+
+          <div class="slider-wrap">
+            <div class="dstar-marker" id="dstarMarker" style="left: 53.33%;">
+              <div class="dstar-flag" id="dstarFlag">d* = 9</div>
+              <div class="dstar-stem"></div>
+            </div>
+            <input type="range" class="loop-slider" id="sliderBudget" min="1" max="16" step="1" value="12" />
+            <div class="zone-bar">
+              <div class="zone-train">
+                <span>1..6 Training Depth</span>
+                <span>L_train = 6</span>
+              </div>
+              <div class="zone-extrap">
+                <span>7..16 Test-Time Extrapolation</span>
+                <span>OOD Compute</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: THREE SYNCHRONIZED LIVE DIAGNOSTIC PANELS -->
+  <section class="section">
+    <div class="section-head">
+      <div class="section-title">
+        <span class="section-num">3</span>
+        Synchronized Live Diagnostic Panels
+      </div>
+      <div class="section-note">Belief propagation, 2D latent fixed-point dynamics, and per-loop Coda Logit Lens readout</div>
+    </div>
+
+    <div class="diag-grid">
+      <!-- Panel A: Animated Directed Graph Canvas -->
+      <div class="card diag-card">
+        <div class="card-header">
+          <div class="card-title">Panel A · Directed Graph Belief Wave</div>
+          <span class="card-sub" id="graphMetaText">10 nodes · 11 edges</span>
+        </div>
+        <div class="card-body">
+          <div class="canvas-box graph-canvas-box">
+            <canvas id="canvasGraph"></canvas>
+            <div class="canvas-overlay-badge" id="graphWaveBadge">Wavefront: 0 hops</div>
+            <div class="canvas-overlay-right" id="graphPathBadge">Searching...</div>
+          </div>
+          <div class="diag-footer">
+            <span class="mini-stat">Click node → set <strong id="clickModeLabel">Start (S)</strong></span>
+            <span class="mini-stat" id="graphHoverInfo">Hover node for BFS dist</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel B: 2D Latent State Trajectory Canvas -->
+      <div class="card diag-card">
+        <div class="card-header">
+          <div class="card-title">Panel B · 2D Latent State Trajectory</div>
+          <span class="card-sub" id="trajModeSub">h₀ → h_r (Attractor)</span>
+        </div>
+        <div class="card-body">
+          <div class="canvas-box traj-canvas-box">
+            <canvas id="canvasTraj"></canvas>
+            <div class="canvas-overlay-badge" id="trajStepBadge">‖Δh_r‖ = —</div>
+            <div class="canvas-overlay-right" id="trajDistBadge">Dist to h*: —</div>
+          </div>
+          <div class="diag-footer">
+            <span class="mini-stat">Attractor: <strong style="color: var(--emerald);">h* fixed point</strong></span>
+            <span class="mini-stat" id="trajHealthLabel" style="color: var(--cyan);">Contractive</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel C: Live Logit Lens + Cosine Similarity Sparkline -->
+      <div class="card diag-card">
+        <div class="card-header">
+          <div class="card-title">Panel C · Logit Lens &amp; Convergence</div>
+          <span class="card-sub" id="logitSubText">Coda(h_r) @ r = 0</span>
+        </div>
+        <div class="card-body">
+          <div class="logit-box">
+            <div class="logit-header">
+              <span>Coda Class Probabilities</span>
+              <span id="logitConfBadge" style="color: var(--amber);">Uncertain</span>
+            </div>
+            <div id="logitBarsContainer"></div>
+          </div>
+
+          <div class="canvas-box spark-box">
+            <canvas id="canvasSpark"></canvas>
+            <div class="canvas-overlay-badge" id="cosBadge">cos(h_r, h_{r-1}) = —</div>
+            <div class="canvas-overlay-right" id="actBadge">ACT τ = 0.995</div>
+          </div>
+
+          <div class="diag-footer">
+            <span class="mini-stat">Top Pred: <strong id="topPredText">—</strong></span>
+            <span class="mini-stat" id="actStatusText">Collecting hops...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: L4 GPU REALITY CHECK — TRUNCATED BPTT VISUALIZER -->
+  <section class="section">
+    <div class="section-head">
+      <div class="section-title">
+        <span class="section-num">4</span>
+        L4 GPU Reality Check — Truncated BPTT &amp; 24 GB VRAM Scaling
+      </div>
+      <div class="section-note">Why recurrent-depth training uses <span class="mono">detach()</span> to keep activation memory <span class="mono">O(k)</span> instead of <span class="mono">O(R)</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Backpropagation Through Time Mode (Synced to Loop Budget R = <span class="mono" id="bpttRTitle">12</span>)</div>
+        <div class="segmented" id="bpttToggleGroup">
+          <button class="seg-btn active amber" id="btnFullBptt" data-bptt="full">Full BPTT (All R Loops)</button>
+          <button class="seg-btn" id="btnTruncBptt" data-bptt="truncated">Truncated BPTT (k = 3 steps)</button>
+        </div>
+      </div>
+      <div class="card-body bptt-layout">
+        <div class="bptt-strip-wrap">
+          <div class="bptt-strip-legend">
+            <span id="bpttExplainText"><strong>Full BPTT:</strong> Every loop <span class="mono">1..R</span> retains full intermediate activations in HBM for gradient flow.</span>
+            <div class="legend-items">
+              <span class="legend-item"><span class="swatch" style="background: var(--amber);"></span>Activations in VRAM + Gradients</span>
+              <span class="legend-item"><span class="swatch" style="background: #334155;"></span>Detached (0 Activation VRAM)</span>
+              <span class="legend-item"><span class="swatch" style="background: var(--cyan);"></span>Current r</span>
+            </div>
+          </div>
+          <div class="bptt-chain" id="bpttChain"></div>
+        </div>
+
+        <div class="vram-grid">
+          <div class="vram-bar-panel">
+            <div class="vram-head">
+              <span class="vram-title">Simulated NVIDIA L4 (24.0 GB VRAM) — Training Footprint</span>
+              <span class="vram-num" id="vramTotalText" style="color: var(--rose);">25.2 / 24.0 GB</span>
+            </div>
+            <div class="vram-track-outer">
+              <div class="vram-seg-base" id="vramSegBase" style="width: 32.5%;">Base 7.8 GB</div>
+              <div class="vram-seg-act" id="vramSegAct" style="width: 67.5%;">Activations 17.4 GB</div>
+            </div>
+            <div class="vram-scale">
+              <span>0 GB</span>
+              <span>6 GB</span>
+              <span>12 GB</span>
+              <span>18 GB</span>
+              <span style="color: var(--rose); font-weight: 700;">24 GB L4 Limit</span>
+            </div>
+          </div>
+
+          <div class="vram-stats">
+            <div class="metric-box">
+              <div class="metric-label">Stored Loops</div>
+              <div class="metric-val amber" id="bpttStoredLoops">12 / 12</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Act. Memory</div>
+              <div class="metric-val rose" id="bpttActMem">17.4 GB</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Grad Window</div>
+              <div class="metric-val" id="bpttGradWindow">Full (R = 12)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">L4 24 GB Status</div>
+              <div class="metric-val rose" id="bpttL4Status">OOM RISK!</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout-note" id="bpttCallout">
+          <strong>Key Insight:</strong> With <strong>Full BPTT</strong>, training at <span class="mono">R = 12</span> pushes simulated VRAM to <span class="mono">25.2 GB</span>, exceeding an L4 GPU's 24 GB ceiling. Switching to <strong>Truncated BPTT (k = 3)</strong> calls <span class="mono">h = h.detach()</span> before the final 3 loops, locking VRAM flat at <span class="mono">12.15 GB</span> regardless of <span class="mono">R</span> while still learning contractive fixed-point dynamics!
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ============================================================
+  // 1. GRAPH PRESETS & BFS SOLVER
+  // ============================================================
+  const PRESETS = {
+    chain: {
+      name: "Chain (6-hop)",
+      defaultR: 8,
+      start: 0,
+      target: 6,
+      nodes: [
+        { id: 0, label: "N0", x: 0.13, y: 0.25 },
+        { id: 1, label: "N1", x: 0.37, y: 0.22 },
+        { id: 2, label: "N2", x: 0.63, y: 0.22 },
+        { id: 3, label: "N3", x: 0.87, y: 0.29 },
+        { id: 4, label: "N4", x: 0.83, y: 0.72 },
+        { id: 5, label: "N5", x: 0.54, y: 0.78 },
+        { id: 6, label: "N6", x: 0.22, y: 0.75 },
+        { id: 7, label: "N7", x: 0.44, y: 0.50 }
+      ],
+      edges: [
+        [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6],
+        [2, 7], [6, 7], [4, 2]
+      ]
+    },
+    maze: {
+      name: "Branching Maze (4-hop)",
+      defaultR: 7,
+      start: 0,
+      target: 7,
+      nodes: [
+        { id: 0, label: "N0", x: 0.10, y: 0.50 },
+        { id: 1, label: "N1", x: 0.29, y: 0.24 },
+        { id: 2, label: "N2", x: 0.29, y: 0.76 },
+        { id: 3, label: "N3", x: 0.52, y: 0.21 },
+        { id: 4, label: "N4", x: 0.48, y: 0.56 },
+        { id: 5, label: "N5", x: 0.65, y: 0.80 },
+        { id: 6, label: "N6", x: 0.74, y: 0.38 },
+        { id: 7, label: "N7", x: 0.91, y: 0.50 }
+      ],
+      edges: [
+        [0, 1], [0, 2],
+        [1, 3], [1, 4], [2, 4],
+        [3, 6], [4, 5], [5, 6], [4, 3],
+        [6, 7]
+      ]
+    },
+    spiral: {
+      name: "Deep Spiral (9-hop)",
+      defaultR: 12,
+      start: 0,
+      target: 9,
+      nodes: [
+        { id: 0, label: "N0", x: 0.11, y: 0.78 },
+        { id: 1, label: "N1", x: 0.13, y: 0.34 },
+        { id: 2, label: "N2", x: 0.33, y: 0.14 },
+        { id: 3, label: "N3", x: 0.67, y: 0.14 },
+        { id: 4, label: "N4", x: 0.89, y: 0.34 },
+        { id: 5, label: "N5", x: 0.87, y: 0.75 },
+        { id: 6, label: "N6", x: 0.64, y: 0.88 },
+        { id: 7, label: "N7", x: 0.34, y: 0.80 },
+        { id: 8, label: "N8", x: 0.32, y: 0.44 },
+        { id: 9, label: "N9", x: 0.58, y: 0.49 }
+      ],
+      edges: [
+        [0, 1], [1, 2], [2, 3], [3, 4], [4, 5],
+        [5, 6], [6, 7], [7, 8], [8, 9],
+        [5, 2], [8, 4]
+      ]
+    }
+  };
+
+  const MAX_R = 16;
+  const TRAIN_DEPTH = 6;
+  const TRUNC_K = 3;
+  const ACT_THRESHOLD = 0.995;
+  const L4_VRAM_LIMIT = 24.0;
+  const BASE_VRAM = 7.8;
+  const ACT_VRAM_PER_LOOP = 1.45;
+
+  // Global App State
+  const state = {
+    presetKey: "spiral",
+    startNode: 0,
+    targetNode: 9,
+    clickMode: "start", // "start" | "target"
+    budgetR: 12,
+    curFloat: 0.0,      // smooth continuous loop progress [0 .. budgetR]
+    targetStep: 0,      // discrete target when stepping
+    playing: true,
+    inputInjection: true,
+    bpttMode: "full",   // "full" | "truncated"
+    hoverNode: -1,
+    bfs: null,
+    sim: null,
+    lastFrameTs: 0,
+    elapsed: 0
+  };
+
+  // DOM References
+  const el = {
+    pillLoop: document.getElementById("pillLoop"),
+    pillLoopText: document.getElementById("pillLoopText"),
+    pillDist: document.getElementById("pillDist"),
+    pillDistText: document.getElementById("pillDistText"),
+    pillPhase: document.getElementById("pillPhase"),
+    pillPhaseText: document.getElementById("pillPhaseText"),
+    archSyncNote: document.getElementById("archSyncNote"),
+
+    fixedStatusPill: document.getElementById("fixedStatusPill"),
+    fixedWall: document.getElementById("fixedWall"),
+    fixedHead: document.getElementById("fixedHead"),
+    fixedHeadSub: document.getElementById("fixedHeadSub"),
+    fixedPulse: document.getElementById("fixedPulse"),
+    fixedBannerBg: document.getElementById("fixedBannerBg"),
+    fixedBannerText: document.getElementById("fixedBannerText"),
+    fixedTaskVerdict: document.getElementById("fixedTaskVerdict"),
+
+    loopedStatusPill: document.getElementById("loopedStatusPill"),
+    injRailPath: document.getElementById("injRailPath"),
+    injLabelBg: document.getElementById("injLabelBg"),
+    injLabelText: document.getElementById("injLabelText"),
+    injPulse: document.getElementById("injPulse"),
+    orbitGlow: document.getElementById("orbitGlow"),
+    coreRect: document.getElementById("coreRect"),
+    coreLoopBadge: document.getElementById("coreLoopBadge"),
+    orbitCountText: document.getElementById("orbitCountText"),
+    codaWire: document.getElementById("codaWire"),
+    codaReadoutText: document.getElementById("codaReadoutText"),
+    codaRect: document.getElementById("codaRect"),
+    loopOrbitPulse: document.getElementById("loopOrbitPulse"),
+    loopOrbitTrail1: document.getElementById("loopOrbitTrail1"),
+    loopOrbitTrail2: document.getElementById("loopOrbitTrail2"),
+    loopedFooterText: document.getElementById("loopedFooterText"),
+    loopedDepthMetric: document.getElementById("loopedDepthMetric"),
+    loopedTaskVerdict: document.getElementById("loopedTaskVerdict"),
+
+    btnPresetChain: document.getElementById("btnPresetChain"),
+    btnPresetMaze: document.getElementById("btnPresetMaze"),
+    btnPresetSpiral: document.getElementById("btnPresetSpiral"),
+    btnModeStart: document.getElementById("btnModeStart"),
+    btnModeTarget: document.getElementById("btnModeTarget"),
+    btnPlayPause: document.getElementById("btnPlayPause"),
+    btnStep: document.getElementById("btnStep"),
+    btnReset: document.getElementById("btnReset"),
+    toggleInjection: document.getElementById("toggleInjection"),
+    injectionDesc: document.getElementById("injectionDesc"),
+    sliderBudget: document.getElementById("sliderBudget"),
+    budgetValue: document.getElementById("budgetValue"),
+    currentStepTag: document.getElementById("currentStepTag"),
+    zoneStatusText: document.getElementById("zoneStatusText"),
+    dstarMarker: document.getElementById("dstarMarker"),
+    dstarFlag: document.getElementById("dstarFlag"),
+
+    canvasGraph: document.getElementById("canvasGraph"),
+    graphMetaText: document.getElementById("graphMetaText"),
+    graphWaveBadge: document.getElementById("graphWaveBadge"),
+    graphPathBadge: document.getElementById("graphPathBadge"),
+    clickModeLabel: document.getElementById("clickModeLabel"),
+    graphHoverInfo: document.getElementById("graphHoverInfo"),
+
+    canvasTraj: document.getElementById("canvasTraj"),
+    trajModeSub: document.getElementById("trajModeSub"),
+    trajStepBadge: document.getElementById("trajStepBadge"),
+    trajDistBadge: document.getElementById("trajDistBadge"),
+    trajHealthLabel: document.getElementById("trajHealthLabel"),
+
+    logitSubText: document.getElementById("logitSubText"),
+    logitConfBadge: document.getElementById("logitConfBadge"),
+    logitBarsContainer: document.getElementById("logitBarsContainer"),
+    canvasSpark: document.getElementById("canvasSpark"),
+    cosBadge: document.getElementById("cosBadge"),
+    actBadge: document.getElementById("actBadge"),
+    topPredText: document.getElementById("topPredText"),
+    actStatusText: document.getElementById("actStatusText"),
+
+    bpttRTitle: document.getElementById("bpttRTitle"),
+    btnFullBptt: document.getElementById("btnFullBptt"),
+    btnTruncBptt: document.getElementById("btnTruncBptt"),
+    bpttExplainText: document.getElementById("bpttExplainText"),
+    bpttChain: document.getElementById("bpttChain"),
+    vramTotalText: document.getElementById("vramTotalText"),
+    vramSegBase: document.getElementById("vramSegBase"),
+    vramSegAct: document.getElementById("vramSegAct"),
+    bpttStoredLoops: document.getElementById("bpttStoredLoops"),
+    bpttActMem: document.getElementById("bpttActMem"),
+    bpttGradWindow: document.getElementById("bpttGradWindow"),
+    bpttL4Status: document.getElementById("bpttL4Status"),
+    bpttCallout: document.getElementById("bpttCallout")
+  };
+
+  const fBlocks = [
+    document.getElementById("fBlock1"),
+    document.getElementById("fBlock2"),
+    document.getElementById("fBlock3"),
+    document.getElementById("fBlock4"),
+    document.getElementById("fBlock5"),
+    document.getElementById("fBlock6")
+  ];
+
+  // ============================================================
+  // 2. REAL BFS & ITERATIVE LATENT PROPAGATION ENGINE
+  // ============================================================
+  function runBFS(preset, start, target) {
+    const n = preset.nodes.length;
+    const adj = Array.from({ length: n }, () => []);
+    const revAdj = Array.from({ length: n }, () => []);
+    for (const [u, v] of preset.edges) {
+      adj[u].push(v);
+      revAdj[v].push(u);
+    }
+
+    const dist = new Array(n).fill(Infinity);
+    const parent = new Array(n).fill(-1);
+    const queue = [start];
+    dist[start] = 0;
+
+    while (queue.length > 0) {
+      const u = queue.shift();
+      for (const v of adj[u]) {
+        if (dist[v] === Infinity) {
+          dist[v] = dist[u] + 1;
+          parent[v] = u;
+          queue.push(v);
+        }
+      }
+    }
+
+    const shortestPath = [];
+    const pathEdgeSet = new Set();
+    const pathNodeSet = new Set();
+    if (dist[target] < Infinity) {
+      let curr = target;
+      while (curr !== -1) {
+        shortestPath.push(curr);
+        pathNodeSet.add(curr);
+        const p = parent[curr];
+        if (p !== -1) pathEdgeSet.add(`${p}->${curr}`);
+        curr = p;
+      }
+      shortestPath.reverse();
+    }
+
+    const maxFiniteDist = dist.reduce((acc, d) => (d < Infinity && d > acc ? d : acc), 0);
+
+    return {
+      n,
+      adj,
+      revAdj,
+      dist,
+      parent,
+      dStar: dist[target],
+      shortestPath,
+      pathEdgeSet,
+      pathNodeSet,
+      maxFiniteDist
+    };
+  }
+
+  function dot(a, b) {
+    let s = 0;
+    for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+    return s;
+  }
+
+  function norm(a) {
+    return Math.sqrt(dot(a, a));
+  }
+
+  function cosineSim(a, b) {
+    const na = norm(a);
+    const nb = norm(b);
+    if (na < 1e-9 || nb < 1e-9) return 1.0;
+    return Math.max(-1, Math.min(1, dot(a, b) / (na * nb)));
+  }
+
+  function softmax(logits) {
+    let m = -Infinity;
+    for (const v of logits) if (v > m) m = v;
+    const exps = logits.map(v => Math.exp(v - m));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    return exps.map(e => e / sum);
+  }
+
+  // Build exact logit-lens classes:
+  // Index 0 = Unreachable, Index 1..9 = 1..9 hops (and if d* === 0, Index 0 becomes "0 hops (S=T)")
+  function getLogitClasses(dStar) {
+    const classes = [];
+    if (dStar === 0) {
+      classes.push({ key: 0, label: "0 hops (S=T)" });
+    } else {
+      classes.push({ key: Infinity, label: "Unreachable" });
+    }
+    for (let k = 1; k <= 9; k++) {
+      classes.push({ key: k, label: k === 1 ? "1 hop" : `${k} hops` });
+    }
+    return classes;
+  }
+
+  // Deterministic pseudo-random helper for repeatable drift patterns
+  function detNoise(seed) {
+    const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+    return (x - Math.floor(x)) * 2 - 1;
+  }
+
+  function buildLatentSimulation(preset, bfs, injectionOn) {
+    const n = bfs.n;
+    const dStar = bfs.dStar;
+    const classes = getLogitClasses(dStar);
+
+    // 1. Node belief states b[r][v] for r = 0 .. MAX_R
+    const beliefs = [];
+    const firstReached = new Array(n).fill(Infinity);
+    firstReached[state.startNode] = 0;
+
+    // Step 0: Prelude encodes x_0 (only S active)
+    const b0 = new Array(n).fill(0);
+    b0[state.startNode] = 1.0;
+    beliefs.push(b0);
+
+    for (let r = 1; r <= MAX_R; r++) {
+      const prev = beliefs[r - 1];
+      const next = new Array(n).fill(0);
+
+      for (let v = 0; v < n; v++) {
+        let incoming = 0;
+        for (const u of bfs.revAdj[v]) {
+          incoming = Math.max(incoming, prev[u]);
+        }
+
+        if (injectionOn) {
+          // Clean Bellman-Ford-like belief wave grounded by x_0 injection
+          const selfKeep = prev[v];
+          let val = Math.max(selfKeep, incoming * 0.97);
+          if (v === state.startNode) val = 1.0; // Prelude injection anchors S
+          // Sharpen toward 1.0 once reached
+          if (bfs.dist[v] <= r) {
+            const age = r - bfs.dist[v];
+            val = Math.min(1.0, 0.86 + 0.14 * (1 - Math.exp(-age * 0.85)));
+            if (firstReached[v] === Infinity) firstReached[v] = r;
+          } else {
+            val = 0.0;
+          }
+          next[v] = val;
+        } else {
+          // Input Injection OFF: works for early loops, drifts & leaks at deeper loops
+          const driftStrength = Math.max(0, (r - 5) / 8.0);
+          let val = Math.max(prev[v] * (1 - 0.065 * driftStrength), incoming * (0.94 - 0.05 * driftStrength));
+          if (v === state.startNode) {
+            // Without x0 re-injection, source anchor slowly fades after r > 5
+            val = Math.max(0.28, 1.0 - 0.08 * Math.max(0, r - 4));
+          }
+          if (bfs.dist[v] <= r) {
+            if (firstReached[v] === Infinity) firstReached[v] = r;
+            const fade = Math.max(0, r - 5) * 0.045;
+            val = Math.max(0.32, Math.min(0.95, val - fade + 0.10 * detNoise(r * 17 + v * 31)));
+          } else {
+            // Spurious belief leakage into unreached nodes at high R
+            const leak = driftStrength * (0.28 + 0.24 * Math.abs(detNoise(r * 13 + v * 29)));
+            val = Math.max(0, Math.min(0.72, leak));
+          }
+          next[v] = val;
+        }
+      }
+      beliefs.push(next);
+    }
+
+    // 2. High-dimensional Latent Vectors h[r] & 2D Trajectory Projection z[r]
+    // Construct a clean fixed-point attractor h* representing the solved state,
+    // and let h_r converge smoothly toward h* when injectionOn, or spiral/drift when OFF.
+    const effectiveSolveStep = dStar < Infinity ? Math.max(1, dStar) : Math.max(2, bfs.maxFiniteDist + 1);
+    const latentVecs = [];
+    const traj2D = [];
+
+    // Normalized 2D attractor coordinate in [-1, 1] plane
+    const attractor2D = { x: 0.42, y: -0.26 };
+
+    // Build target high-dim vector hStar (dim = n + 6)
+    const dim = n + 6;
+    const hStar = new Array(dim).fill(0);
+    for (let v = 0; v < n; v++) {
+      hStar[v] = bfs.dist[v] < Infinity ? 1.0 : -0.35;
+    }
+    hStar[n + 0] = dStar < Infinity ? 1.35 : -1.1;
+    hStar[n + 1] = dStar < Infinity ? Math.cos(dStar * 0.55) : 0.4;
+    hStar[n + 2] = dStar < Infinity ? Math.sin(dStar * 0.55) : -0.7;
+    hStar[n + 3] = 0.85;
+    hStar[n + 4] = -0.55;
+    hStar[n + 5] = 0.65;
+
+    for (let r = 0; r <= MAX_R; r++) {
+      const vec = new Array(dim).fill(0);
+      const b = beliefs[r];
+
+      // Progress toward solution
+      const rawProg = Math.min(1, r / effectiveSolveStep);
+      const postSteps = Math.max(0, r - effectiveSolveStep);
+
+      if (injectionOn) {
+        // Clean contractive trajectory toward fixed point h*
+        // Before d*: moves substantially each hop as new graph frontier enters latent state.
+        // At and after d*: contracts exponentially onto h*.
+        const damp = r <= effectiveSolveStep
+          ? (1 - rawProg * 0.78)
+          : 0.22 * Math.exp(-postSteps * 0.92);
+
+        for (let v = 0; v < n; v++) {
+          vec[v] = b[v] * 1.05 + (1 - b[v]) * (-0.35 * (1 - damp));
+        }
+        const swirl = damp * 1.15;
+        vec[n + 0] = hStar[n + 0] * (1 - damp) - 0.95 * damp;
+        vec[n + 1] = hStar[n + 1] + swirl * Math.cos(r * 0.68 + 1.1);
+        vec[n + 2] = hStar[n + 2] + swirl * Math.sin(r * 0.68 + 1.1);
+        vec[n + 3] = hStar[n + 3] * (1 - damp * 0.85);
+        vec[n + 4] = hStar[n + 4] * (1 - damp * 0.75) + 0.4 * damp;
+        vec[n + 5] = hStar[n + 5] * (1 - damp * 0.7);
+
+        // 2D curved spiral into fixed-point attractor
+        const radius = r <= effectiveSolveStep
+          ? 1.08 * (1 - 0.72 * Math.pow(rawProg, 0.92))
+          : 0.30 * Math.exp(-postSteps * 0.92);
+        const angle = 2.65 - rawProg * 2.75 - postSteps * 0.55;
+        traj2D.push({
+          x: attractor2D.x + radius * Math.cos(angle),
+          y: attractor2D.y + radius * Math.sin(angle) * 0.82
+        });
+      } else {
+        // Without Input Injection: starts converging, then after r > 5 loses anchor and drifts!
+        const driftPhase = Math.max(0, r - 5);
+        const baseProg = Math.min(1, r / effectiveSolveStep);
+        const damp = Math.max(0.24, 1 - baseProg * 0.74);
+
+        for (let v = 0; v < n; v++) {
+          vec[v] = b[v] + 0.32 * (driftPhase / 10) * detNoise(r * 19 + v * 7);
+        }
+        const driftMag = Math.pow(driftPhase, 1.18) * 0.15;
+        vec[n + 0] = hStar[n + 0] * (1 - damp) + driftMag * Math.cos(r * 0.95);
+        vec[n + 1] = hStar[n + 1] + (damp + driftMag) * Math.cos(r * 0.9 + 1.1);
+        vec[n + 2] = hStar[n + 2] + (damp + driftMag) * Math.sin(r * 0.9 + 1.1);
+        vec[n + 3] = hStar[n + 3] * (1 - damp) + driftMag * Math.sin(r * 1.3);
+        vec[n + 4] = hStar[n + 4] + driftMag * Math.cos(r * 1.15);
+        vec[n + 5] = hStar[n + 5] - driftMag * 0.7;
+
+        // 2D trajectory curves inward for r <= 5, then peels outward in a drifting spiral!
+        const inwardR = Math.max(0.32, 1.08 * (1 - 0.68 * Math.min(1, r / Math.max(5, effectiveSolveStep))));
+        const outwardDrift = driftPhase > 0 ? 0.085 * Math.pow(driftPhase, 1.12) : 0;
+        const radius = Math.min(1.12, inwardR + outwardDrift);
+        const angle = 2.65 - Math.min(1, r / effectiveSolveStep) * 2.5 - driftPhase * 0.62;
+        traj2D.push({
+          x: Math.max(-0.92, Math.min(0.92, attractor2D.x + radius * Math.cos(angle))),
+          y: Math.max(-0.88, Math.min(0.88, attractor2D.y + radius * Math.sin(angle) * 0.86))
+        });
+      }
+
+      latentVecs.push(vec);
+    }
+
+    // 3. Cosine similarities cos(h_r, h_{r-1}) for r = 1 .. MAX_R
+    const cosSims = [null];
+    const stepNorms = [0];
+    for (let r = 1; r <= MAX_R; r++) {
+      cosSims.push(cosineSim(latentVecs[r], latentVecs[r - 1]));
+      let sq = 0;
+      for (let i = 0; i < dim; i++) {
+        const d = latentVecs[r][i] - latentVecs[r - 1][i];
+        sq += d * d;
+      }
+      stepNorms.push(Math.sqrt(sq));
+    }
+
+    // 4. Logit Lens probabilities per loop r = 0 .. MAX_R
+    const logitProbs = [];
+    for (let r = 0; r <= MAX_R; r++) {
+      const logits = classes.map(() => 0);
+
+      if (dStar === 0) {
+        // S === T: immediately known at r >= 0
+        logits[0] = injectionOn ? 4.6 : Math.max(1.2, 4.4 - Math.max(0, r - 5) * 0.35);
+        for (let i = 1; i < classes.length; i++) {
+          logits[i] = injectionOn ? -0.6 : -0.4 + Math.max(0, r - 5) * 0.14 * Math.abs(detNoise(r * 7 + i));
+        }
+      } else if (dStar < Infinity) {
+        const trueIdx = classes.findIndex(c => c.key === dStar);
+        const targetReached = r >= dStar;
+
+        if (!targetReached) {
+          // Wavefront has only explored hops 1..r and hasn't reached T yet!
+          // So hops <= r are ruled out (low logits), while Unreachable and hops > r stay uncertain.
+          for (let i = 0; i < classes.length; i++) {
+            const k = classes[i].key;
+            if (k === Infinity) {
+              logits[i] = 1.05 + 0.08 * r;
+            } else if (k <= r) {
+              logits[i] = -1.65 - 0.15 * (r - k);
+            } else {
+              // Uniform-ish uncertainty over remaining distances > r
+              logits[i] = 0.72 - 0.06 * Math.abs(k - (r + 2));
+            }
+          }
+        } else {
+          // Wavefront reached T at r === d*!
+          const extra = r - dStar;
+          if (injectionOn) {
+            // Sharp snap to ~95% at r == d*, tightening to ~98.6% as fixed point settles
+            const peak = 5.15 + Math.min(1.15, extra * 0.38);
+            for (let i = 0; i < classes.length; i++) {
+              if (i === trueIdx) {
+                logits[i] = peak;
+              } else {
+                const k = classes[i].key;
+                const distDiff = k === Infinity ? 4 : Math.abs(k - dStar);
+                logits[i] = -0.35 - 0.32 * distDiff;
+              }
+            }
+          } else {
+            // Injection OFF: if d* <= 5, snaps briefly then degrades as r > 6;
+            // if d* > 6, wavefront is already blurry when it arrives!
+            const driftPenalty = Math.max(0, r - 5) * 0.44;
+            const peak = Math.max(1.35, 4.9 - driftPenalty);
+            for (let i = 0; i < classes.length; i++) {
+              if (i === trueIdx) {
+                logits[i] = peak;
+              } else {
+                const k = classes[i].key;
+                const distDiff = k === Infinity ? 3 : Math.abs(k - dStar);
+                const smear = Math.max(0, r - 5) * 0.18 * (1 + 0.6 * detNoise(r * 11 + i * 5));
+                logits[i] = -0.3 - 0.18 * distDiff + smear;
+              }
+            }
+          }
+        }
+      } else {
+        // Truly Unreachable (d* === Infinity)
+        const settled = r >= bfs.maxFiniteDist + 1;
+        for (let i = 0; i < classes.length; i++) {
+          const k = classes[i].key;
+          if (k === Infinity) {
+            if (injectionOn) {
+              logits[i] = settled ? 4.8 + Math.min(1.0, (r - bfs.maxFiniteDist) * 0.3) : 1.2 + 0.35 * r;
+            } else {
+              const driftPenalty = Math.max(0, r - 5) * 0.35;
+              logits[i] = Math.max(1.2, (settled ? 4.4 : 1.2 + 0.3 * r) - driftPenalty);
+            }
+          } else if (k <= r) {
+            logits[i] = injectionOn ? -1.4 : -0.7 + Math.max(0, r - 5) * 0.16;
+          } else {
+            logits[i] = 0.55 - 0.08 * r;
+          }
+        }
+      }
+
+      logitProbs.push(softmax(logits));
+    }
+
+    // Earliest ACT step where cos >= ACT_THRESHOLD (and r >= 2)
+    let actExitStep = null;
+    for (let r = 2; r <= MAX_R; r++) {
+      if (cosSims[r] >= ACT_THRESHOLD) {
+        actExitStep = r;
+        break;
+      }
+    }
+
+    return {
+      classes,
+      beliefs,
+      firstReached,
+      latentVecs,
+      traj2D,
+      attractor2D,
+      cosSims,
+      stepNorms,
+      logitProbs,
+      actExitStep
+    };
+  }
+
+  function recomputeAll() {
+    const preset = PRESETS[state.presetKey];
+    state.bfs = runBFS(preset, state.startNode, state.targetNode);
+    state.sim = buildLatentSimulation(preset, state.bfs, state.inputInjection);
+    buildLogitRowsDOM();
+    updateStaticUI();
+    renderBPTT();
+  }
+
+  // ============================================================
+  // 3. DOM & UI BUILDERS
+  // ============================================================
+  function buildLogitRowsDOM() {
+    const classes = state.sim.classes;
+    const dStar = state.bfs.dStar;
+    el.logitBarsContainer.innerHTML = "";
+    classes.forEach((cls, idx) => {
+      const isTrue = cls.key === dStar;
+      const row = document.createElement("div");
+      row.className = "logit-row" + (isTrue ? " is-true" : "");
+      row.dataset.idx = String(idx);
+
+      const lbl = document.createElement("div");
+      lbl.className = "logit-lbl";
+      lbl.textContent = isTrue ? `★ ${cls.label}` : cls.label;
+
+      const track = document.createElement("div");
+      track.className = "logit-track";
+      const fill = document.createElement("div");
+      fill.className = "logit-fill";
+      fill.style.width = "0%";
+      track.appendChild(fill);
+
+      const pct = document.createElement("div");
+      pct.className = "logit-pct";
+      pct.textContent = "0%";
+
+      row.appendChild(lbl);
+      row.appendChild(track);
+      row.appendChild(pct);
+      el.logitBarsContainer.appendChild(row);
+    });
+  }
+
+  function updateStaticUI() {
+    const preset = PRESETS[state.presetKey];
+    const dStar = state.bfs.dStar;
+    const R = state.budgetR;
+
+    // Preset button states
+    el.btnPresetChain.classList.toggle("active", state.presetKey === "chain");
+    el.btnPresetMaze.classList.toggle("active", state.presetKey === "maze");
+    el.btnPresetSpiral.classList.toggle("active", state.presetKey === "spiral");
+
+    // Click mode
+    el.btnModeStart.classList.toggle("active", state.clickMode === "start");
+    el.btnModeTarget.classList.toggle("active", state.clickMode === "target");
+    el.clickModeLabel.textContent = state.clickMode === "start" ? "Start (S)" : "Target (T)";
+
+    // Input Injection toggle
+    el.toggleInjection.classList.toggle("on", state.inputInjection);
+    el.toggleInjection.classList.toggle("off", !state.inputInjection);
+    el.toggleInjection.setAttribute("aria-checked", String(state.inputInjection));
+    el.injectionDesc.textContent = state.inputInjection
+      ? "ON · Anchors latent state to Prelude — stable fixed point"
+      : "OFF · State drifts at high R — demonstrates why x₀ injection matters";
+
+    // Budget slider & zone text
+    el.sliderBudget.value = String(R);
+    el.budgetValue.textContent = `R = ${R}`;
+    if (R <= TRAIN_DEPTH) {
+      el.zoneStatusText.innerHTML = `Mode: <strong style="color: var(--cyan);">Training Depth (within L = 6)</strong>`;
+    } else {
+      el.zoneStatusText.innerHTML = `Mode: <strong style="color: var(--amber);">Test-Time Extrapolation (+${R - TRAIN_DEPTH} beyond training)</strong>`;
+    }
+
+    // d* Marker on slider (range 1..16)
+    if (dStar < Infinity && dStar >= 1 && dStar <= MAX_R) {
+      el.dstarMarker.style.display = "flex";
+      const pct = ((dStar - 1) / (MAX_R - 1)) * 100;
+      el.dstarMarker.style.left = `${pct}%`;
+      el.dstarFlag.textContent = `d* = ${dStar}`;
+      el.dstarFlag.style.background = dStar > TRAIN_DEPTH ? "#fbbf24" : "#34d399";
+    } else {
+      el.dstarMarker.style.display = "none";
+    }
+
+    // Header pills
+    el.pillDistText.textContent = dStar < Infinity ? `True d* = ${dStar} hop${dStar === 1 ? "" : "s"}` : "True d* = Unreachable";
+    el.graphMetaText.textContent = `${preset.nodes.length} nodes · ${preset.edges.length} edges`;
+    el.loopedDepthMetric.textContent = `R = ${R} Loop${R === 1 ? "" : "s"}`;
+    el.orbitCountText.textContent = `× ${R} Tied Loops`;
+
+    // Fixed 6-layer verdict vs Looped verdict
+    const fixedFails = dStar < Infinity && dStar > TRAIN_DEPTH;
+    if (fixedFails) {
+      el.fixedStatusPill.className = "pill rose";
+      el.fixedStatusPill.textContent = `Fails: d*=${dStar} > 6`;
+      el.fixedTaskVerdict.className = "metric-val rose";
+      el.fixedTaskVerdict.textContent = `FAILS (d*=${dStar} > 6)`;
+      el.fixedWall.setAttribute("opacity", "0.95");
+      el.fixedHeadSub.setAttribute("fill", "#fb7185");
+      el.fixedHeadSub.textContent = "Halt L=6";
+      el.fixedBannerBg.setAttribute("fill", "rgba(251,113,133,0.12)");
+      el.fixedBannerBg.setAttribute("stroke", "rgba(251,113,133,0.45)");
+      el.fixedBannerText.setAttribute("fill", "#fb7185");
+      el.fixedBannerText.textContent = `Stops at 6 hops — cannot reach Target at d* = ${dStar}!`;
+    } else {
+      el.fixedStatusPill.className = "pill cyan";
+      el.fixedStatusPill.textContent = dStar === Infinity ? "Unreachable Task" : `Within L=6 (d*=${dStar})`;
+      el.fixedTaskVerdict.className = "metric-val cyan";
+      el.fixedTaskVerdict.textContent = dStar === Infinity ? "UNREACHABLE" : `SOLVES (d*=${dStar} ≤ 6)`;
+      el.fixedWall.setAttribute("opacity", "0.25");
+      el.fixedHeadSub.setAttribute("fill", "#34d399");
+      el.fixedHeadSub.textContent = "OK L=6";
+      el.fixedBannerBg.setAttribute("fill", "rgba(56,189,248,0.10)");
+      el.fixedBannerBg.setAttribute("stroke", "rgba(56,189,248,0.35)");
+      el.fixedBannerText.setAttribute("fill", "#38bdf8");
+      el.fixedBannerText.textContent = `6× distinct weights — solves tasks with d* ≤ 6, cannot extrapolate`;
+    }
+
+    if (dStar === Infinity) {
+      el.loopedTaskVerdict.className = "metric-val cyan";
+      el.loopedTaskVerdict.textContent = "DETECTS UNREACH.";
+    } else if (!state.inputInjection && dStar > 6) {
+      el.loopedTaskVerdict.className = "metric-val rose";
+      el.loopedTaskVerdict.textContent = "DRIFTS (NO x₀)";
+    } else if (R >= dStar) {
+      el.loopedTaskVerdict.className = "metric-val emerald";
+      el.loopedTaskVerdict.textContent = `SOLVES AT r = ${dStar}`;
+    } else {
+      el.loopedTaskVerdict.className = "metric-val amber";
+      el.loopedTaskVerdict.textContent = `NEED R ≥ ${dStar}`;
+    }
+
+    // Input injection SVG styling
+    if (state.inputInjection) {
+      el.injRailPath.setAttribute("stroke", "#38bdf8");
+      el.injRailPath.setAttribute("stroke-dasharray", "");
+      el.injRailPath.setAttribute("marker-end", "url(#arrowCyan)");
+      el.injLabelBg.setAttribute("stroke", "#38bdf8");
+      el.injLabelText.setAttribute("fill", "#38bdf8");
+      el.injLabelText.textContent = "Input Injection (+x₀)";
+      el.injPulse.setAttribute("opacity", "1");
+    } else {
+      el.injRailPath.setAttribute("stroke", "#475569");
+      el.injRailPath.setAttribute("stroke-dasharray", "5 5");
+      el.injRailPath.setAttribute("marker-end", "url(#arrowSlate)");
+      el.injLabelBg.setAttribute("stroke", "#fb7185");
+      el.injLabelText.setAttribute("fill", "#fb7185");
+      el.injLabelText.textContent = "Injection OFF (Drift!)";
+      el.injPulse.setAttribute("opacity", "0");
+    }
+
+    el.trajModeSub.textContent = state.inputInjection ? "h₀ → h_r (Fixed Point)" : "h₀ → h_r (Unanchored Drift)";
+    el.btnPlayPause.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+  }
+
+  // ============================================================
+  // 4. SECTION 4: TRUNCATED BPTT & L4 VRAM RENDERER
+  // ============================================================
+  function renderBPTT() {
+    const R = state.budgetR;
+    const isTrunc = state.bpttMode === "truncated";
+    const storedLoops = isTrunc ? Math.min(R, TRUNC_K) : R;
+    const detachAfter = isTrunc ? Math.max(0, R - TRUNC_K) : 0;
+    const curInt = Math.round(state.curFloat);
+
+    el.bpttRTitle.textContent = String(R);
+    el.btnFullBptt.className = "seg-btn" + (!isTrunc ? " active amber" : "");
+    el.btnTruncBptt.className = "seg-btn" + (isTrunc ? " active emerald" : "");
+
+    if (!isTrunc) {
+      el.bpttExplainText.innerHTML = `<strong>Full BPTT:</strong> Every loop <span class="mono">1..${R}</span> caches intermediate activations in VRAM so gradients flow back through all <span class="mono">${R}</span> steps.`;
+    } else {
+      el.bpttExplainText.innerHTML = `<strong>Truncated BPTT (k = ${TRUNC_K}):</strong> Loops <span class="mono">1..${detachAfter}</span> run under <span class="mono">torch.no_grad()</span> + <span class="mono">detach()</span>; only the last <span class="mono">${storedLoops}</span> loops store activations.`;
+    }
+
+    // Build horizontal loop strip
+    el.bpttChain.innerHTML = "";
+    for (let r = 1; r <= R; r++) {
+      const isGrad = !isTrunc || r > detachAfter;
+      const node = document.createElement("div");
+      node.className = "bptt-node " + (isGrad ? "active-grad" : "detached") + (r === curInt ? " is-current" : "");
+      node.dataset.loop = String(r);
+      node.innerHTML = `<div class="bn-top">r=${r}</div><div class="bn-sub">${isGrad ? "VRAM+∇" : "no_grad"}</div>`;
+      el.bpttChain.appendChild(node);
+
+      if (r < R) {
+        if (isTrunc && r === detachAfter) {
+          const gate = document.createElement("div");
+          gate.className = "detach-gate";
+          gate.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="6" cy="6" r="3"></circle>
+              <circle cx="6" cy="18" r="3"></circle>
+              <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+              <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+              <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+            </svg>
+            <span>detach()</span>
+          `;
+          el.bpttChain.appendChild(gate);
+        } else {
+          const link = document.createElement("div");
+          const linkHasGrad = !isTrunc || r >= detachAfter + 1;
+          link.className = "bptt-link" + (linkHasGrad ? "" : " no-grad");
+          link.innerHTML = `<span class="fwd">→</span><span class="bwd">←∇</span>`;
+          el.bpttChain.appendChild(link);
+        }
+      }
+    }
+
+    // Loss node at end
+    const finalLink = document.createElement("div");
+    finalLink.className = "bptt-link";
+    finalLink.innerHTML = `<span class="fwd">→</span><span class="bwd">←∇</span>`;
+    el.bpttChain.appendChild(finalLink);
+
+    const lossNode = document.createElement("div");
+    lossNode.className = "loss-node";
+    lossNode.innerHTML = `Loss ℒ<div style="font-size:9px;font-weight:400;">Coda</div>`;
+    el.bpttChain.appendChild(lossNode);
+
+    // VRAM Math
+    const actMem = storedLoops * ACT_VRAM_PER_LOOP;
+    const totalMem = BASE_VRAM + actMem;
+    const isOOM = totalMem > L4_VRAM_LIMIT;
+    const isTight = !isOOM && totalMem >= 19.5;
+
+    const basePct = (BASE_VRAM / L4_VRAM_LIMIT) * 100;
+    const actPct = Math.min(100 - basePct, (actMem / L4_VRAM_LIMIT) * 100);
+
+    el.vramSegBase.style.width = `${basePct.toFixed(1)}%`;
+    el.vramSegBase.textContent = `Base ${BASE_VRAM.toFixed(1)} GB`;
+
+    el.vramSegAct.style.width = `${actPct.toFixed(1)}%`;
+    el.vramSegAct.textContent = isOOM
+      ? `Activations ${actMem.toFixed(1)} GB (OOM +${(totalMem - L4_VRAM_LIMIT).toFixed(1)} GB!)`
+      : `Act. ${actMem.toFixed(1)} GB`;
+
+    el.vramSegAct.className = "vram-seg-act" + (isOOM ? " oom" : (isTrunc ? " safe" : ""));
+
+    el.vramTotalText.textContent = `${totalMem.toFixed(2)} / ${L4_VRAM_LIMIT.toFixed(1)} GB`;
+    el.vramTotalText.style.color = isOOM ? "var(--rose)" : (isTight ? "var(--amber)" : "var(--emerald)");
+
+    el.bpttStoredLoops.textContent = `${storedLoops} / ${R}`;
+    el.bpttStoredLoops.className = "metric-val " + (isTrunc ? "emerald" : (isOOM ? "rose" : "amber"));
+
+    el.bpttActMem.textContent = `${actMem.toFixed(2)} GB`;
+    el.bpttActMem.className = "metric-val " + (isOOM ? "rose" : (isTrunc ? "emerald" : "amber"));
+
+    el.bpttGradWindow.textContent = isTrunc ? `Last k = ${storedLoops}` : `Full (R = ${R})`;
+
+    if (isOOM) {
+      el.bpttL4Status.textContent = "CUDA OOM RISK!";
+      el.bpttL4Status.className = "metric-val rose";
+    } else if (isTight) {
+      el.bpttL4Status.textContent = "TIGHT HEADROOM";
+      el.bpttL4Status.className = "metric-val amber";
+    } else {
+      el.bpttL4Status.textContent = "FLAT & SAFE";
+      el.bpttL4Status.className = "metric-val emerald";
+    }
+
+    const fullTotal = BASE_VRAM + R * ACT_VRAM_PER_LOOP;
+    const truncTotal = BASE_VRAM + Math.min(R, TRUNC_K) * ACT_VRAM_PER_LOOP;
+    el.bpttCallout.innerHTML = isTrunc
+      ? `<strong>Truncated BPTT Active (k = ${TRUNC_K}):</strong> Detaching loops <span class="mono">1..${detachAfter}</span> keeps L4 VRAM flat at <span class="mono">${truncTotal.toFixed(2)} GB</span> (saving <span class="mono">${(fullTotal - truncTotal).toFixed(2)} GB</span> vs Full BPTT at <span class="mono">R = ${R}</span>).`
+      : `<strong>Full BPTT Active:</strong> Activation VRAM scales linearly <span class="mono">O(R)</span> — reaching <span class="mono">${fullTotal.toFixed(2)} GB</span> at <span class="mono">R = ${R}</span>${fullTotal > L4_VRAM_LIMIT ? ` (<span style="color:var(--rose);font-weight:700;">+${(fullTotal - L4_VRAM_LIMIT).toFixed(2)} GB over L4 24 GB!</span>)` : ""}. Toggle <strong>Truncated BPTT</strong> to see <span class="mono">detach()</span> lock memory at <span class="mono">${truncTotal.toFixed(2)} GB</span>.`;
+  }
+
+  function highlightCurrentBPTTNode(curInt) {
+    const nodes = el.bpttChain.querySelectorAll(".bptt-node");
+    nodes.forEach(node => {
+      const r = Number(node.dataset.loop);
+      node.classList.toggle("is-current", r === curInt);
+    });
+  }
+
+  // ============================================================
+  // 5. ANIMATED SVG ARCHITECTURES (60FPS)
+  // ============================================================
+  function getRoundedRectPoint(x, y, w, h, rx, t) {
+    // Parameterize perimeter of rounded rectangle (stadium when rx = h/2)
+    // t in [0, 1) going clockwise starting at top-center
+    const straightW = w - 2 * rx;
+    const straightH = Math.max(0, h - 2 * rx);
+    const arcLen = Math.PI * rx * 0.5;
+    const perim = 2 * straightW + 2 * straightH + 4 * arcLen;
+    let d = (((t % 1) + 1) % 1) * perim;
+
+    // Start at top center -> right
+    const halfTop = straightW / 2;
+    if (d < halfTop) return { x: x + rx + halfTop + d, y };
+    d -= halfTop;
+
+    // Top-right arc (-pi/2 to 0)
+    if (d < arcLen) {
+      const a = -Math.PI / 2 + (d / arcLen) * (Math.PI / 2);
+      return { x: x + w - rx + rx * Math.cos(a), y: y + rx + rx * Math.sin(a) };
+    }
+    d -= arcLen;
+
+    // Right edge
+    if (d < straightH) return { x: x + w, y: y + rx + d };
+    d -= straightH;
+
+    // Bottom-right arc (0 to pi/2)
+    if (d < arcLen) {
+      const a = (d / arcLen) * (Math.PI / 2);
+      return { x: x + w - rx + rx * Math.cos(a), y: y + h - rx + rx * Math.sin(a) };
+    }
+    d -= arcLen;
+
+    // Bottom edge (right to left)
+    if (d < straightW) return { x: x + w - rx - d, y: y + h };
+    d -= straightW;
+
+    // Bottom-left arc (pi/2 to pi)
+    if (d < arcLen) {
+      const a = Math.PI / 2 + (d / arcLen) * (Math.PI / 2);
+      return { x: x + rx + rx * Math.cos(a), y: y + h - rx + rx * Math.sin(a) };
+    }
+    d -= arcLen;
+
+    // Left edge (bottom to top)
+    if (d < straightH) return { x, y: y + h - rx - d };
+    d -= straightH;
+
+    // Top-left arc (pi to 3pi/2)
+    if (d < arcLen) {
+      const a = Math.PI + (d / arcLen) * (Math.PI / 2);
+      return { x: x + rx + rx * Math.cos(a), y: y + rx + rx * Math.sin(a) };
+    }
+    d -= arcLen;
+
+    // Remaining half of top edge (left to center)
+    return { x: x + rx + d, y };
+  }
+
+  function updateArchitectureSVGs(curFloat, elapsed) {
+    const R = state.budgetR;
+    const dStar = state.bfs.dStar;
+    const curInt = Math.floor(curFloat + 0.0001);
+    const frac = curFloat - Math.floor(curFloat);
+
+    // --- Left SVG: Fixed 6-Layer Transformer ---
+    const fixedCentersX = [40, 109, 179, 249, 319, 389, 459, 538];
+    const clampedFixed = Math.min(curFloat, 6.0);
+    let px;
+    if (clampedFixed <= 0) {
+      px = 40;
+    } else if (clampedFixed < 6) {
+      const idx = Math.floor(clampedFixed);
+      const f = clampedFixed - idx;
+      px = fixedCentersX[idx] + (fixedCentersX[idx + 1] - fixedCentersX[idx]) * f;
+    } else {
+      // Stopped at B6 or Head
+      const fails = dStar < Infinity && dStar > 6;
+      px = fails ? 492 + Math.sin(elapsed * 9) * 3 : 538;
+    }
+    el.fixedPulse.setAttribute("cx", px.toFixed(1));
+    const fixedFailedNow = curFloat >= 6 && dStar < Infinity && dStar > 6;
+    el.fixedPulse.setAttribute("fill", fixedFailedNow ? "#fb7185" : (curFloat >= dStar && dStar <= 6 ? "#34d399" : "#38bdf8"));
+    el.fixedPulse.setAttribute("filter", fixedFailedNow ? "url(#glowRose)" : "url(#glowCyan)");
+
+    for (let i = 0; i < 6; i++) {
+      const layerNum = i + 1;
+      const b = fBlocks[i];
+      if (curFloat >= layerNum - 0.35 && curFloat < layerNum + 0.65) {
+        b.setAttribute("stroke", "#38bdf8");
+        b.setAttribute("fill", "rgba(56, 189, 248, 0.2)");
+      } else if (curFloat >= layerNum + 0.65) {
+        b.setAttribute("stroke", "#475569");
+        b.setAttribute("fill", "rgba(56, 189, 248, 0.08)");
+      } else {
+        b.setAttribute("stroke", "#334155");
+        b.setAttribute("fill", "#1e293b");
+      }
+    }
+
+    // --- Right SVG: Recurrent-Depth Looped Transformer ---
+    const inExtrap = curFloat > TRAIN_DEPTH;
+    const solvedNow = state.inputInjection && dStar < Infinity && curFloat >= dStar;
+    const driftedNow = !state.inputInjection && curFloat > 6.5;
+
+    let orbitColor = "#38bdf8";
+    let orbitFilter = "url(#glowCyan)";
+    if (driftedNow) {
+      orbitColor = "#fb7185";
+      orbitFilter = "url(#glowRose)";
+    } else if (solvedNow) {
+      orbitColor = "#34d399";
+      orbitFilter = "url(#glowEmerald)";
+    } else if (inExtrap) {
+      orbitColor = "#fbbf24";
+      orbitFilter = "url(#glowAmber)";
+    }
+
+    // Orbit pulse smoothly circles 360° per loop iteration!
+    // When paused at an integer r, add gentle idle shimmer along track if playing, else sit cleanly at phase
+    const orbitT = curFloat === 0 ? (elapsed * 0.12) % 1 : (curFloat % 1 === 0 && !state.playing ? 0 : frac);
+    const p0 = getRoundedRectPoint(186, 45, 204, 106, 53, orbitT);
+    const p1 = getRoundedRectPoint(186, 45, 204, 106, 53, orbitT - 0.035);
+    const p2 = getRoundedRectPoint(186, 45, 204, 106, 53, orbitT - 0.07);
+
+    el.loopOrbitPulse.setAttribute("cx", p0.x.toFixed(1));
+    el.loopOrbitPulse.setAttribute("cy", p0.y.toFixed(1));
+    el.loopOrbitPulse.setAttribute("fill", orbitColor);
+    el.loopOrbitPulse.setAttribute("filter", orbitFilter);
+
+    el.loopOrbitTrail1.setAttribute("cx", p1.x.toFixed(1));
+    el.loopOrbitTrail1.setAttribute("cy", p1.y.toFixed(1));
+    el.loopOrbitTrail1.setAttribute("fill", orbitColor);
+
+    el.loopOrbitTrail2.setAttribute("cx", p2.x.toFixed(1));
+    el.loopOrbitTrail2.setAttribute("cy", p2.y.toFixed(1));
+    el.loopOrbitTrail2.setAttribute("fill", orbitColor);
+
+    el.orbitGlow.setAttribute("stroke", orbitColor);
+    el.coreRect.setAttribute("stroke", orbitColor);
+    el.coreLoopBadge.textContent = `Loop r = ${curInt} / ${R}`;
+    el.coreLoopBadge.setAttribute("fill", orbitColor);
+
+    // Input injection pulse gliding along top rail (62,64)->(62,28)->(288,28)->(288,53)
+    if (state.inputInjection) {
+      const injT = (elapsed * 0.85) % 1;
+      const seg1 = 36, seg2 = 226, seg3 = 25;
+      const total = seg1 + seg2 + seg3;
+      let d = injT * total;
+      let ix = 62, iy = 64;
+      if (d < seg1) {
+        ix = 62; iy = 64 - d;
+      } else if (d < seg1 + seg2) {
+        ix = 62 + (d - seg1); iy = 28;
+      } else {
+        ix = 288; iy = 28 + (d - seg1 - seg2);
+      }
+      el.injPulse.setAttribute("cx", ix.toFixed(1));
+      el.injPulse.setAttribute("cy", iy.toFixed(1));
+    }
+
+    // Coda glow when converged
+    el.codaRect.setAttribute("stroke", solvedNow ? "#34d399" : (driftedNow ? "#fb7185" : "#475569"));
+    el.codaReadoutText.textContent = `h_${curInt} → Coda`;
+  }
+
+  // ============================================================
+  // 6. HIGH-DPI CANVAS HELPERS & DIAGNOSTIC RENDERERS
+  // ============================================================
+  function prepCanvas(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(10, Math.floor(rect.width));
+    const h = Math.max(10, Math.floor(rect.height));
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function getNodeScreenPos(node, w, h) {
+    const padX = 28, padY = 32;
+    return {
+      x: padX + node.x * (w - padX * 2),
+      y: padY + node.y * (h - padY * 2)
+    };
+  }
+
+  // --- Panel A: Directed Graph Canvas ---
+  function renderGraphCanvas(curFloat, elapsed) {
+    const { ctx, w, h } = prepCanvas(el.canvasGraph);
+    const preset = PRESETS[state.presetKey];
+    const bfs = state.bfs;
+    const sim = state.sim;
+    const rLow = Math.floor(curFloat);
+    const rHigh = Math.min(MAX_R, rLow + 1);
+    const frac = curFloat - rLow;
+
+    // Background & subtle dot grid
+    ctx.fillStyle = "#0b1120";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = "rgba(148, 163, 184, 0.10)";
+    for (let gx = 20; gx < w; gx += 24) {
+      for (let gy = 20; gy < h; gy += 24) {
+        ctx.fillRect(gx, gy, 1.5, 1.5);
+      }
+    }
+
+    const pos = preset.nodes.map(nd => getNodeScreenPos(nd, w, h));
+    const nodeR = preset.nodes.length > 8 ? 17 : 19;
+    const pathFound = bfs.dStar < Infinity && curFloat >= bfs.dStar && (state.inputInjection || curFloat <= 7.5);
+    const drifted = !state.inputInjection && curFloat > 6.0;
+
+    // Draw directed edges
+    for (const [u, v] of preset.edges) {
+      const p1 = pos[u];
+      const p2 = pos[v];
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const ux = dx / dist;
+      const uy = dy / dist;
+
+      // Slight curve for backward/shortcut edges to avoid visual overlap
+      const isBackEdge = u > v;
+      const curveOffset = isBackEdge ? 26 : 0;
+      const mx = (p1.x + p2.x) * 0.5 - uy * curveOffset;
+      const my = (p1.y + p2.y) * 0.5 + ux * curveOffset;
+
+      const startX = p1.x + ux * (nodeR + 2);
+      const startY = p1.y + uy * (nodeR + 2);
+      const endX = p2.x - ux * (nodeR + 4);
+      const endY = p2.y - uy * (nodeR + 4);
+
+      const onShortestPath = pathFound && bfs.pathEdgeSet.has(`${u}->${v}`);
+      const edgeActiveHop = bfs.dist[u] < Infinity && bfs.dist[u] === rLow && curFloat > rLow;
+      const edgeTraversed = bfs.dist[u] < Infinity && bfs.dist[u] + 1 <= curFloat;
+
+      ctx.save();
+      ctx.beginPath();
+      if (isBackEdge) {
+        ctx.moveTo(startX, startY);
+        ctx.quadraticCurveTo(mx, my, endX, endY);
+      } else {
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
+      }
+
+      if (onShortestPath) {
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 3.2;
+        ctx.shadowColor = "rgba(52, 211, 153, 0.7)";
+        ctx.shadowBlur = 10;
+      } else if (edgeActiveHop) {
+        ctx.strokeStyle = curFloat > TRAIN_DEPTH ? "#fbbf24" : "#38bdf8";
+        ctx.lineWidth = 2.4;
+      } else if (edgeTraversed) {
+        ctx.strokeStyle = drifted ? "rgba(251, 113, 133, 0.45)" : "rgba(56, 189, 248, 0.45)";
+        ctx.lineWidth = 1.9;
+      } else {
+        ctx.strokeStyle = "rgba(71, 85, 105, 0.55)";
+        ctx.lineWidth = 1.5;
+      }
+      ctx.stroke();
+
+      // Animated dashed flow along discovered shortest path
+      if (onShortestPath) {
+        ctx.setLineDash([7, 7]);
+        ctx.lineDashOffset = -elapsed * 34;
+        ctx.strokeStyle = "#a7f3d0";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Arrowhead
+      const ang = isBackEdge
+        ? Math.atan2(endY - my, endX - mx)
+        : Math.atan2(dy, dx);
+      const arrowLen = 8;
+      ctx.beginPath();
+      ctx.moveTo(endX, endY);
+      ctx.lineTo(endX - arrowLen * Math.cos(ang - 0.42), endY - arrowLen * Math.sin(ang - 0.42));
+      ctx.lineTo(endX - arrowLen * Math.cos(ang + 0.42), endY - arrowLen * Math.sin(ang + 0.42));
+      ctx.closePath();
+      ctx.fillStyle = onShortestPath ? "#34d399" : (edgeTraversed ? "#38bdf8" : "#64748b");
+      ctx.shadowBlur = 0;
+      ctx.fill();
+
+      // Travelling belief packet along active hop edges!
+      if (edgeActiveHop && frac > 0.02 && frac < 0.98) {
+        let px, py;
+        if (isBackEdge) {
+          const omt = 1 - frac;
+          px = omt * omt * startX + 2 * omt * frac * mx + frac * frac * endX;
+          py = omt * omt * startY + 2 * omt * frac * my + frac * frac * endY;
+        } else {
+          px = lerp(startX, endX, frac);
+          py = lerp(startY, endY, frac);
+        }
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = curFloat > TRAIN_DEPTH ? "#fbbf24" : "#38bdf8";
+        ctx.shadowColor = curFloat > TRAIN_DEPTH ? "#fbbf24" : "#38bdf8";
+        ctx.shadowBlur = 12;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Draw nodes + expanding belief wave rings
+    for (let i = 0; i < preset.nodes.length; i++) {
+      const nd = preset.nodes[i];
+      const p = pos[i];
+      const bVal = lerp(sim.beliefs[rLow][i], sim.beliefs[rHigh][i], frac);
+      const isStart = i === state.startNode;
+      const isTarget = i === state.targetNode;
+      const onPath = pathFound && bfs.pathNodeSet.has(i);
+      const isHover = i === state.hoverNode;
+      const hopD = bfs.dist[i];
+
+      // Expanding wave ring when belief arrives at node
+      if (hopD < Infinity && curFloat >= hopD && curFloat < hopD + 1.45) {
+        const ringT = (curFloat - hopD) / 1.45;
+        const ringR = nodeR + ringT * 26;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
+        const waveCol = isTarget ? "52, 211, 153" : (hopD > TRAIN_DEPTH ? "251, 191, 36" : "56, 189, 248");
+        ctx.strokeStyle = `rgba(${waveCol}, ${(1 - ringT) * 0.8})`;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Drift interference ring when Input Injection OFF
+      if (drifted && bVal > 0.15 && (hopD === Infinity || hopD > curFloat)) {
+        const wobble = Math.sin(elapsed * 7 + i * 2) * 3;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, nodeR + 6 + wobble, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.45)";
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Node glow halo based on belief activation
+      if (bVal > 0.08 || onPath || isStart || isTarget) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, nodeR + 4, 0, Math.PI * 2);
+        if (onPath) {
+          ctx.fillStyle = "rgba(52, 211, 153, 0.22)";
+        } else if (isStart) {
+          ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+        } else if (isTarget) {
+          ctx.fillStyle = "rgba(251, 191, 36, 0.20)";
+        } else if (drifted && hopD > curFloat) {
+          ctx.fillStyle = `rgba(251, 113, 133, ${bVal * 0.28})`;
+        } else {
+          ctx.fillStyle = `rgba(56, 189, 248, ${bVal * 0.22})`;
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Main node circle
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, nodeR, 0, Math.PI * 2);
+      if (onPath) {
+        ctx.fillStyle = "#064e3b";
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2.6;
+      } else if (isStart) {
+        ctx.fillStyle = "#0c4a6e";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.6;
+      } else if (isTarget) {
+        ctx.fillStyle = "#451a03";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 2.6;
+      } else if (bVal > 0.45) {
+        const activeCol = drifted && hopD > curFloat ? "#fb7185" : (hopD > TRAIN_DEPTH ? "#fbbf24" : "#38bdf8");
+        ctx.fillStyle = "#172554";
+        ctx.strokeStyle = activeCol;
+        ctx.lineWidth = 2.1;
+      } else {
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = isHover ? "#cbd5e1" : "#475569";
+        ctx.lineWidth = isHover ? 2.2 : 1.5;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Node Label
+      ctx.fillStyle = "#f1f5f9";
+      ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(nd.label, p.x, p.y);
+
+      // S / T Corner Badge
+      if (isStart || isTarget) {
+        const badgeText = isStart && isTarget ? "S=T" : (isStart ? "S" : "T");
+        const bx = p.x + nodeR * 0.78;
+        const by = p.y - nodeR * 0.78;
+        ctx.beginPath();
+        ctx.arc(bx, by, badgeText.length > 1 ? 11 : 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = isTarget && pathFound ? "#34d399" : (isStart ? "#38bdf8" : "#fbbf24");
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "800 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(badgeText, bx, by + 0.5);
+      }
+
+      ctx.restore();
+    }
+
+    // Update Panel A overlay badges
+    const curInt = Math.floor(curFloat + 0.0001);
+    el.graphWaveBadge.textContent = `Wavefront: ${curInt} hop${curInt === 1 ? "" : "s"}`;
+    if (bfs.dStar === Infinity) {
+      el.graphPathBadge.textContent = "Target Unreachable";
+      el.graphPathBadge.style.color = "#94a3b8";
+      el.graphPathBadge.style.borderColor = "rgba(148, 163, 184, 0.4)";
+    } else if (pathFound) {
+      el.graphPathBadge.textContent = `✓ Path Found (d*=${bfs.dStar})`;
+      el.graphPathBadge.style.color = "#34d399";
+      el.graphPathBadge.style.borderColor = "rgba(52, 211, 153, 0.55)";
+    } else if (drifted && curFloat >= bfs.dStar) {
+      el.graphPathBadge.textContent = "⚠ Drift Blurring Path";
+      el.graphPathBadge.style.color = "#fb7185";
+      el.graphPathBadge.style.borderColor = "rgba(251, 113, 133, 0.55)";
+    } else {
+      el.graphPathBadge.textContent = `Need ${Math.max(0, bfs.dStar - curInt)} more hop${bfs.dStar - curInt === 1 ? "" : "s"}`;
+      el.graphPathBadge.style.color = curInt > TRAIN_DEPTH ? "#fbbf24" : "#38bdf8";
+      el.graphPathBadge.style.borderColor = "rgba(56, 189, 248, 0.4)";
+    }
+  }
+
+  // --- Panel B: 2D Latent State Trajectory Canvas ---
+  function renderTrajCanvas(curFloat, elapsed) {
+    const { ctx, w, h } = prepCanvas(el.canvasTraj);
+    const sim = state.sim;
+    const pts = sim.traj2D;
+    const att = sim.attractor2D;
+
+    const toScreen = (pt) => ({
+      x: w * 0.5 + pt.x * (w * 0.42),
+      y: h * 0.5 + pt.y * (h * 0.40)
+    });
+
+    // Background
+    ctx.fillStyle = "#0b1120";
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle axes
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(14, h * 0.5);
+    ctx.lineTo(w - 14, h * 0.5);
+    ctx.moveTo(w * 0.5, 14);
+    ctx.lineTo(w * 0.5, h - 14);
+    ctx.stroke();
+
+    // Axis labels
+    ctx.fillStyle = "#64748b";
+    ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("z₁ (latent PC1)", w - 92, h * 0.5 - 6);
+    ctx.fillText("z₂ (latent PC2)", w * 0.5 + 6, 24);
+
+    // Fixed-point attractor potential rings
+    const attS = toScreen(att);
+    const pulse = 1 + Math.sin(elapsed * 3.2) * 0.08;
+    for (let k = 1; k <= 4; k++) {
+      ctx.beginPath();
+      ctx.arc(attS.x, attS.y, k * 24 * pulse, 0, Math.PI * 2);
+      if (state.inputInjection) {
+        ctx.strokeStyle = `rgba(52, 211, 153, ${0.22 - k * 0.04})`;
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = `rgba(251, 113, 133, ${0.22 - k * 0.04})`;
+        ctx.setLineDash([4, 4]);
+      }
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Glowing attractor core h*
+    const grad = ctx.createRadialGradient(attS.x, attS.y, 2, attS.x, attS.y, 26);
+    grad.addColorStop(0, state.inputInjection ? "rgba(52, 211, 153, 0.55)" : "rgba(251, 113, 133, 0.32)");
+    grad.addColorStop(1, "rgba(52, 211, 153, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(attS.x, attS.y, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = state.inputInjection ? "#34d399" : "#fb7185";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(attS.x - 7, attS.y);
+    ctx.lineTo(attS.x + 7, attS.y);
+    ctx.moveTo(attS.x, attS.y - 7);
+    ctx.lineTo(attS.x, attS.y + 7);
+    ctx.stroke();
+
+    ctx.fillStyle = state.inputInjection ? "#34d399" : "#fb7185";
+    ctx.font = "700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("h* attractor", attS.x + 10, attS.y - 8);
+
+    // Faint ghost preview of full budget trajectory up to budgetR
+    ctx.save();
+    ctx.beginPath();
+    for (let r = 0; r <= state.budgetR; r++) {
+      const sp = toScreen(pts[r]);
+      if (r === 0) ctx.moveTo(sp.x, sp.y);
+      else ctx.lineTo(sp.x, sp.y);
+    }
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+    ctx.setLineDash([3, 4]);
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.restore();
+
+    // Active smooth trajectory trail up to curFloat
+    const rLow = Math.floor(curFloat);
+    const rHigh = Math.min(MAX_R, rLow + 1);
+    const frac = curFloat - rLow;
+
+    const activePts = [];
+    for (let r = 0; r <= rLow; r++) {
+      activePts.push({ ...toScreen(pts[r]), r });
+    }
+    const curWorld = {
+      x: lerp(pts[rLow].x, pts[rHigh].x, frac),
+      y: lerp(pts[rLow].y, pts[rHigh].y, frac)
+    };
+    const curScreen = toScreen(curWorld);
+    if (frac > 0.001) {
+      activePts.push({ ...curScreen, r: curFloat });
+    }
+
+    // Draw fading trail segments
+    for (let i = 1; i < activePts.length; i++) {
+      const a = activePts[i - 1];
+      const b = activePts[i];
+      const age = (activePts.length - i) / Math.max(1, activePts.length);
+      const alpha = Math.max(0.22, 1 - age * 0.72);
+      const stepIdx = b.r;
+      let col = `rgba(56, 189, 248, ${alpha})`;
+      if (!state.inputInjection && stepIdx > 6) {
+        col = `rgba(251, 113, 133, ${alpha})`;
+      } else if (stepIdx > TRAIN_DEPTH) {
+        col = state.bfs.dStar < Infinity && stepIdx >= state.bfs.dStar
+          ? `rgba(52, 211, 153, ${alpha})`
+          : `rgba(251, 191, 36, ${alpha})`;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
+
+    // Step dots & labels r=0..rLow
+    for (let r = 0; r <= rLow; r++) {
+      const sp = toScreen(pts[r]);
+      const isStartPt = r === 0;
+      const isExtrap = r > TRAIN_DEPTH;
+      const isDrift = !state.inputInjection && r > 6;
+
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, isStartPt ? 5 : 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = isDrift ? "#fb7185" : (isStartPt ? "#e2e8f0" : (isExtrap ? "#fbbf24" : "#38bdf8"));
+      ctx.fill();
+
+      // Show crisp step labels for key dots so canvas stays uncluttered
+      if (r === 0 || r === rLow || r === state.bfs.dStar || r % 3 === 0) {
+        ctx.fillStyle = "rgba(226, 232, 240, 0.82)";
+        ctx.font = "600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(r === 0 ? "h₀" : `r=${r}`, sp.x + 7, sp.y - 5);
+      }
+    }
+
+    // Current glowing state point h_r
+    ctx.save();
+    const curCol = (!state.inputInjection && curFloat > 6)
+      ? "#fb7185"
+      : (state.bfs.dStar < Infinity && curFloat >= state.bfs.dStar && state.inputInjection ? "#34d399" : (curFloat > TRAIN_DEPTH ? "#fbbf24" : "#38bdf8"));
+    ctx.beginPath();
+    ctx.arc(curScreen.x, curScreen.y, 11 + Math.sin(elapsed * 6) * 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = curCol + "33";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(curScreen.x, curScreen.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = curCol;
+    ctx.shadowColor = curCol;
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+
+    // Update Panel B metrics
+    const distToAttractor = Math.hypot(curWorld.x - att.x, curWorld.y - att.y);
+    const stepNorm = rLow === 0 && frac < 0.01
+      ? 0
+      : lerp(sim.stepNorms[Math.max(1, rLow)], sim.stepNorms[rHigh], frac);
+
+    el.trajStepBadge.textContent = curFloat < 0.05 ? "‖Δh_r‖ = 0.000" : `‖Δh_r‖ = ${stepNorm.toFixed(3)}`;
+    el.trajDistBadge.textContent = `Dist to h*: ${distToAttractor.toFixed(3)}`;
+
+    if (!state.inputInjection && curFloat > 6) {
+      el.trajHealthLabel.textContent = "Drifting (Unstable)";
+      el.trajHealthLabel.style.color = "var(--rose)";
+    } else if (distToAttractor < 0.14) {
+      el.trajHealthLabel.textContent = "Fixed Point Locked";
+      el.trajHealthLabel.style.color = "var(--emerald)";
+    } else {
+      el.trajHealthLabel.textContent = "Contractive Flow";
+      el.trajHealthLabel.style.color = "var(--cyan)";
+    }
+  }
+
+  // --- Panel C: Logit Lens Bars & Cosine Similarity Sparkline ---
+  function renderLogitAndSparkline(curFloat) {
+    const sim = state.sim;
+    const bfs = state.bfs;
+    const rLow = Math.floor(curFloat);
+    const rHigh = Math.min(MAX_R, rLow + 1);
+    const frac = curFloat - rLow;
+    const curInt = Math.floor(curFloat + 0.0001);
+
+    // Interpolated probabilities
+    const pLow = sim.logitProbs[rLow];
+    const pHigh = sim.logitProbs[rHigh];
+    const probs = pLow.map((v, i) => lerp(v, pHigh[i], frac));
+
+    const rows = el.logitBarsContainer.children;
+    let maxP = -1;
+    let maxIdx = 0;
+    const drifted = !state.inputInjection && curFloat > 6.5;
+
+    for (let i = 0; i < probs.length; i++) {
+      const p = probs[i];
+      if (p > maxP) {
+        maxP = p;
+        maxIdx = i;
+      }
+      const row = rows[i];
+      if (!row) continue;
+      const fill = row.querySelector(".logit-fill");
+      const pct = row.querySelector(".logit-pct");
+      fill.style.width = `${(p * 100).toFixed(1)}%`;
+      pct.textContent = `${(p * 100).toFixed(0)}%`;
+      row.classList.toggle("is-drifted", drifted && sim.classes[i].key !== bfs.dStar && p > 0.12);
+    }
+
+    el.logitSubText.textContent = `Coda(h_r) @ r = ${curInt}`;
+    const topClass = sim.classes[maxIdx];
+    const isCorrect = topClass.key === bfs.dStar;
+    el.topPredText.textContent = `${topClass.label} (${(maxP * 100).toFixed(1)}%)`;
+    el.topPredText.style.color = isCorrect && maxP > 0.7 ? "var(--emerald)" : (drifted ? "var(--rose)" : "var(--amber)");
+
+    if (drifted) {
+      el.logitConfBadge.textContent = `Drift Noise (${(maxP * 100).toFixed(0)}%)`;
+      el.logitConfBadge.style.color = "var(--rose)";
+    } else if (isCorrect && maxP >= 0.85) {
+      el.logitConfBadge.textContent = `Exact Snap (${(maxP * 100).toFixed(1)}%)`;
+      el.logitConfBadge.style.color = "var(--emerald)";
+    } else {
+      el.logitConfBadge.textContent = `Uncertain (${(maxP * 100).toFixed(0)}%)`;
+      el.logitConfBadge.style.color = "var(--amber)";
+    }
+
+    // --- Cosine Similarity Sparkline Canvas ---
+    const { ctx, w, h } = prepCanvas(el.canvasSpark);
+    ctx.fillStyle = "#0b1120";
+    ctx.fillRect(0, 0, w, h);
+
+    const padL = 34, padR = 12, padT = 26, padB = 18;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const yMin = 0.45, yMax = 1.01;
+    const R = Math.max(2, state.budgetR);
+
+    const xOf = (r) => padL + ((r - 1) / Math.max(1, R - 1)) * plotW;
+    const yOf = (val) => padT + (1 - (Math.max(yMin, Math.min(yMax, val)) - yMin) / (yMax - yMin)) * plotH;
+
+    // Grid lines
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+    ctx.lineWidth = 1;
+    [0.6, 0.8, 1.0].forEach(v => {
+      const y = yOf(v);
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(w - padR, y);
+      ctx.stroke();
+      ctx.fillStyle = "#64748b";
+      ctx.font = "9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(v.toFixed(1), 6, y + 3);
+    });
+
+    // ACT Early-Exit threshold line (0.995)
+    const yAct = yOf(ACT_THRESHOLD);
+    ctx.save();
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.65)";
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(padL, yAct);
+    ctx.lineTo(w - padR, yAct);
+    ctx.stroke();
+    ctx.restore();
+
+    // Training depth vertical divider at r = 6
+    if (R > TRAIN_DEPTH) {
+      const xTrain = xOf(TRAIN_DEPTH);
+      ctx.save();
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xTrain, padT);
+      ctx.lineTo(xTrain, h - padB);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Ghost curve up to R
+    ctx.beginPath();
+    for (let r = 1; r <= R; r++) {
+      const x = xOf(r), y = yOf(sim.cosSims[r]);
+      if (r === 1) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Active curve up to curFloat
+    let curCos = null;
+    if (curFloat >= 1.0) {
+      const maxPlotR = Math.min(R, Math.floor(curFloat));
+      const fPlot = curFloat >= R ? 0 : (curFloat - maxPlotR);
+      const nextCos = maxPlotR < R ? lerp(sim.cosSims[maxPlotR], sim.cosSims[maxPlotR + 1], fPlot) : sim.cosSims[R];
+      curCos = nextCos;
+
+      ctx.beginPath();
+      for (let r = 1; r <= maxPlotR; r++) {
+        const x = xOf(r), y = yOf(sim.cosSims[r]);
+        if (r === 1) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      const endX = xOf(Math.min(R, curFloat));
+      const endY = yOf(nextCos);
+      ctx.lineTo(endX, endY);
+      ctx.strokeStyle = drifted ? "#fb7185" : (nextCos >= ACT_THRESHOLD ? "#34d399" : "#38bdf8");
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Current dot
+      ctx.beginPath();
+      ctx.arc(endX, endY, 4, 0, Math.PI * 2);
+      ctx.fillStyle = drifted ? "#fb7185" : (nextCos >= ACT_THRESHOLD ? "#34d399" : "#38bdf8");
+      ctx.fill();
+    }
+
+    // X-axis labels
+    ctx.fillStyle = "#64748b";
+    ctx.font = "9.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("r=1", padL, h - 5);
+    ctx.fillText(`r=${R}`, w - padR - 22, h - 5);
+
+    // Badges
+    el.cosBadge.textContent = curCos === null ? "cos(h_r, h_{r-1}) = —" : `cos(h_r, h_{r-1}) = ${curCos.toFixed(4)}`;
+    if (curCos !== null && curCos >= ACT_THRESHOLD && state.inputInjection) {
+      el.actBadge.textContent = "✓ Early-Exit Ready";
+      el.actBadge.style.color = "#34d399";
+      el.actBadge.style.borderColor = "rgba(52, 211, 153, 0.55)";
+      const saved = Math.max(0, R - curInt);
+      el.actStatusText.textContent = saved > 0 ? `ACT halts early (saves ${saved} loops)` : "Converged at budget R";
+      el.actStatusText.style.color = "var(--emerald)";
+    } else if (drifted) {
+      el.actBadge.textContent = "Diverging!";
+      el.actBadge.style.color = "#fb7185";
+      el.actBadge.style.borderColor = "rgba(251, 113, 133, 0.55)";
+      el.actStatusText.textContent = "No fixed point without x₀";
+      el.actStatusText.style.color = "var(--rose)";
+    } else {
+      el.actBadge.textContent = `ACT τ = ${ACT_THRESHOLD}`;
+      el.actBadge.style.color = "#94a3b8";
+      el.actBadge.style.borderColor = "rgba(51, 65, 85, 0.85)";
+      el.actStatusText.textContent = "Iterating toward h*...";
+      el.actStatusText.style.color = "var(--text-muted)";
+    }
+  }
+
+  // ============================================================
+  // 7. MASTER 60FPS ANIMATION LOOP
+  // ============================================================
+  function updateLiveBadges(curFloat) {
+    const R = state.budgetR;
+    const dStar = state.bfs.dStar;
+    const curInt = Math.floor(curFloat + 0.0001);
+
+    el.pillLoopText.textContent = `r = ${curInt} / ${R}`;
+    el.currentStepTag.textContent = `Current r = ${curInt} / ${R}`;
+    el.archSyncNote.textContent = `r = ${curInt} / ${R}`;
+
+    if (!state.inputInjection && curFloat > 6.5) {
+      el.pillPhase.className = "pill rose";
+      el.pillPhaseText.textContent = "Latent Drift (No x₀)";
+    } else if (dStar < Infinity && curFloat >= dStar) {
+      el.pillPhase.className = "pill emerald";
+      el.pillPhaseText.textContent = curInt > TRAIN_DEPTH ? "Extrapolated & Solved!" : "Solved & Converging";
+    } else if (curInt > TRAIN_DEPTH) {
+      el.pillPhase.className = "pill amber";
+      el.pillPhaseText.textContent = "Test-Time Extrapolation";
+    } else {
+      el.pillPhase.className = "pill cyan";
+      el.pillPhaseText.textContent = "Training Depth (1..6)";
+    }
+
+    highlightCurrentBPTTNode(curInt);
+  }
+
+  function tick(ts) {
+    if (!state.lastFrameTs) state.lastFrameTs = ts;
+    const dt = Math.min(0.05, (ts - state.lastFrameTs) / 1000);
+    state.lastFrameTs = ts;
+    state.elapsed += dt;
+
+    if (state.playing) {
+      // Smooth ~1.18 loops per second
+      state.curFloat += dt * 1.18;
+      if (state.curFloat >= state.budgetR) {
+        state.curFloat = state.budgetR;
+        state.targetStep = state.budgetR;
+        state.playing = false;
+        el.btnPlayPause.textContent = "▶ Play";
+      } else {
+        state.targetStep = Math.ceil(state.curFloat);
+      }
+    } else {
+      // Smoothly tween toward discrete targetStep (for Step +1 / Reset / Slider scrub)
+      const diff = state.targetStep - state.curFloat;
+      if (Math.abs(diff) > 0.002) {
+        state.curFloat += diff * Math.min(1, dt * 11);
+      } else {
+        state.curFloat = state.targetStep;
+      }
+    }
+
+    updateLiveBadges(state.curFloat);
+    updateArchitectureSVGs(state.curFloat, state.elapsed);
+    renderGraphCanvas(state.curFloat, state.elapsed);
+    renderTrajCanvas(state.curFloat, state.elapsed);
+    renderLogitAndSparkline(state.curFloat);
+
+    requestAnimationFrame(tick);
+  }
+
+  // ============================================================
+  // 8. INTERACTION & EVENT LISTENERS
+  // ============================================================
+  function selectPreset(key) {
+    const p = PRESETS[key];
+    state.presetKey = key;
+    state.startNode = p.start;
+    state.targetNode = p.target;
+    state.budgetR = p.defaultR;
+    state.curFloat = 0;
+    state.targetStep = 0;
+    state.playing = true;
+    recomputeAll();
+  }
+
+  el.btnPresetChain.addEventListener("click", () => selectPreset("chain"));
+  el.btnPresetMaze.addEventListener("click", () => selectPreset("maze"));
+  el.btnPresetSpiral.addEventListener("click", () => selectPreset("spiral"));
+
+  el.btnModeStart.addEventListener("click", () => {
+    state.clickMode = "start";
+    updateStaticUI();
+  });
+  el.btnModeTarget.addEventListener("click", () => {
+    state.clickMode = "target";
+    updateStaticUI();
+  });
+
+  el.btnPlayPause.addEventListener("click", () => {
+    if (!state.playing && state.curFloat >= state.budgetR - 0.02) {
+      state.curFloat = 0;
+      state.targetStep = 0;
+    }
+    state.playing = !state.playing;
+    el.btnPlayPause.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+  });
+
+  el.btnStep.addEventListener("click", () => {
+    state.playing = false;
+    el.btnPlayPause.textContent = "▶ Play";
+    const next = Math.floor(state.curFloat + 0.05) + 1;
+    state.targetStep = next > state.budgetR ? 0 : next;
+  });
+
+  el.btnReset.addEventListener("click", () => {
+    state.playing = false;
+    el.btnPlayPause.textContent = "▶ Play";
+    state.curFloat = 0;
+    state.targetStep = 0;
+  });
+
+  function flipInjection() {
+    state.inputInjection = !state.inputInjection;
+    recomputeAll();
+  }
+  el.toggleInjection.addEventListener("click", flipInjection);
+  el.toggleInjection.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      flipInjection();
+    }
+  });
+
+  el.sliderBudget.addEventListener("input", () => {
+    const prevR = state.budgetR;
+    const newR = Number(el.sliderBudget.value);
+    const wasAtEnd = !state.playing && Math.abs(state.targetStep - prevR) < 0.01;
+    state.budgetR = newR;
+    if (state.curFloat > newR) {
+      state.curFloat = newR;
+      state.targetStep = newR;
+    } else if (wasAtEnd) {
+      state.targetStep = newR;
+    }
+    updateStaticUI();
+    renderBPTT();
+  });
+
+  el.btnFullBptt.addEventListener("click", () => {
+    state.bpttMode = "full";
+    renderBPTT();
+  });
+  el.btnTruncBptt.addEventListener("click", () => {
+    state.bpttMode = "truncated";
+    renderBPTT();
+  });
+
+  // Canvas Graph Mouse Picking (Click to set Start S or Target T)
+  function pickGraphNode(evt) {
+    const rect = el.canvasGraph.getBoundingClientRect();
+    const mx = evt.clientX - rect.left;
+    const my = evt.clientY - rect.top;
+    const preset = PRESETS[state.presetKey];
+    let best = -1;
+    let bestDist = 26;
+    for (let i = 0; i < preset.nodes.length; i++) {
+      const p = getNodeScreenPos(preset.nodes[i], rect.width, rect.height);
+      const d = Math.hypot(mx - p.x, my - p.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  el.canvasGraph.addEventListener("mousemove", (evt) => {
+    const hit = pickGraphNode(evt);
+    state.hoverNode = hit;
+    if (hit >= 0) {
+      const nd = PRESETS[state.presetKey].nodes[hit];
+      const d = state.bfs.dist[hit];
+      el.graphHoverInfo.textContent = `${nd.label} · BFS dist from S: ${d < Infinity ? d + " hops" : "∞"}`;
+    } else {
+      el.graphHoverInfo.textContent = "Hover node for BFS dist";
+    }
+  });
+
+  el.canvasGraph.addEventListener("mouseleave", () => {
+    state.hoverNode = -1;
+    el.graphHoverInfo.textContent = "Hover node for BFS dist";
+  });
+
+  el.canvasGraph.addEventListener("click", (evt) => {
+    const hit = pickGraphNode(evt);
+    if (hit < 0) return;
+    // Allow Shift+click to toggle the alternate role quickly
+    const effectiveMode = evt.shiftKey
+      ? (state.clickMode === "start" ? "target" : "start")
+      : state.clickMode;
+
+    if (effectiveMode === "start") {
+      state.startNode = hit;
+    } else {
+      state.targetNode = hit;
+    }
+    state.curFloat = 0;
+    state.targetStep = 0;
+    state.playing = true;
+    recomputeAll();
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (evt) => {
+    if (evt.target && (evt.target.tagName === "INPUT" || evt.target.tagName === "BUTTON")) return;
+    if (evt.code === "Space") {
+      evt.preventDefault();
+      el.btnPlayPause.click();
+    } else if (evt.key === "ArrowRight") {
+      evt.preventDefault();
+      el.btnStep.click();
+    } else if (evt.key === "r" || evt.key === "R") {
+      el.btnReset.click();
+    }
+  });
+
+  // Initialize & start 60fps loop
+  recomputeAll();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,4088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Milestone 2: Causal Self-Attention &amp; Multi-Head Routing</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-deep: #0b1120;
+    --card: #1e293b;
+    --card-alt: #162033;
+    --card-elev: #243248;
+    --border: #334155;
+    --border-strong: #475569;
+    --text: #f1f5f9;
+    --text-dim: #cbd5e1;
+    --text-muted: #94a3b8;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.14);
+    --cyan-glow: rgba(56, 189, 248, 0.35);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.15);
+    --violet: #a78bfa;
+    --violet-soft: rgba(167, 139, 250, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 12px 32px rgba(2, 6, 23, 0.48);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 14% 0%, #172554 0%, var(--bg) 38%, var(--bg-deep) 100%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-shell {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 20px 20px 64px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .top-nav-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 2px;
+  }
+
+  .hub-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(71, 85, 105, 0.55);
+    background: rgba(15, 23, 42, 0.55);
+    transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  }
+
+  .hub-link:hover {
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.08);
+  }
+
+  .brand-kicker {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: clamp(22px, 2.8vw, 30px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    max-width: 720px;
+  }
+
+  .header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .preset-group {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid var(--border);
+    gap: 3px;
+  }
+
+  .preset-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .preset-btn:hover {
+    color: var(--text);
+  }
+
+  .preset-btn.active {
+    background: var(--card);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.42);
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.15);
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--emerald);
+    background: var(--emerald-soft);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+    animation: pulseDot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.85); }
+  }
+
+  /* Sticky Stage Scrubber */
+  .scrubber-shell {
+    position: sticky;
+    top: 10px;
+    z-index: 35;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 12px 10px;
+    margin-bottom: 16px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 14px 30px rgba(2, 6, 23, 0.45);
+  }
+
+  .scrubber-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .transport {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card-alt);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+
+  .ctrl-btn:hover {
+    border-color: var(--border-strong);
+    background: var(--card);
+  }
+
+  .ctrl-btn:active {
+    transform: translateY(1px);
+  }
+
+  .ctrl-btn.primary {
+    border-color: rgba(56, 189, 248, 0.5);
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    min-width: 90px;
+    justify-content: center;
+  }
+
+  .ctrl-btn.primary.playing {
+    border-color: rgba(52, 211, 153, 0.55);
+    background: rgba(52, 211, 153, 0.15);
+    color: var(--emerald);
+  }
+
+  .stage-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    flex: 1 1 540px;
+  }
+
+  .stage-tab {
+    appearance: none;
+    border: 1px solid transparent;
+    background: rgba(30, 41, 59, 0.45);
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 8px 8px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-tab:hover {
+    color: var(--text);
+    background: rgba(51, 65, 85, 0.55);
+  }
+
+  .stage-tab.active {
+    background: var(--card);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.5);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+  }
+
+  .stage-num {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(148, 163, 184, 0.15);
+    color: var(--text-dim);
+  }
+
+  .stage-tab.active .stage-num {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  .head-mini-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 9px;
+    background: rgba(11, 17, 32, 0.72);
+    border: 1px solid var(--border);
+  }
+
+  .head-mini-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .head-mini-btn:hover {
+    color: var(--text);
+  }
+
+  .head-mini-btn.active[data-head="0"] {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+  .head-mini-btn.active[data-head="1"] {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border-color: rgba(251, 191, 36, 0.45);
+  }
+  .head-mini-btn.active[data-head="2"] {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border-color: rgba(52, 211, 153, 0.45);
+  }
+
+  .play-progress-track {
+    height: 3px;
+    background: rgba(51, 65, 85, 0.55);
+    border-radius: 999px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+
+  .play-progress-fill {
+    height: 100%;
+    width: 20%;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  /* Persistent Token Strip */
+  .token-strip-card {
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .token-strip-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .strip-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .strip-label strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .pipeline-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .crumb {
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+  }
+
+  .crumb.active {
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  .crumb-arrow {
+    color: var(--border-strong);
+  }
+
+  .token-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .tok-card {
+    position: relative;
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 10px 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .tok-card:hover {
+    border-color: var(--border-strong);
+    background: rgba(36, 50, 72, 0.85);
+    transform: translateY(-1px);
+  }
+
+  .tok-card.is-query {
+    border-color: var(--cyan);
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.16) 0%, rgba(22, 32, 51, 0.95) 100%);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 8px 20px rgba(56, 189, 248, 0.16);
+  }
+
+  .tok-card.is-masked {
+    opacity: 0.62;
+    border-style: dashed;
+    border-color: rgba(251, 113, 133, 0.38);
+  }
+
+  .tok-card.is-peeking {
+    border-color: var(--rose);
+    background: linear-gradient(180deg, rgba(251, 113, 133, 0.18) 0%, rgba(22, 32, 51, 0.95) 100%);
+    box-shadow: 0 0 16px rgba(251, 113, 133, 0.25);
+  }
+
+  .tok-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .tok-idx {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .tok-role {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .tok-word {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .tok-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+  }
+
+  .tok-badge {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 10px;
+  }
+
+  .tok-badge.query {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+  }
+
+  .tok-badge.attend {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+
+  .tok-badge.masked {
+    background: var(--rose-soft);
+    color: var(--rose);
+  }
+
+  .tok-badge.peek {
+    background: rgba(251, 113, 133, 0.25);
+    color: #fda4af;
+    border: 1px solid rgba(251, 113, 133, 0.6);
+  }
+
+  .tok-weight-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--emerald);
+    transition: width 0.25s ease;
+  }
+
+  .tok-card.is-peeking .tok-weight-bar {
+    background: var(--rose);
+  }
+
+  /* Main Stage Panels */
+  .stage-panel {
+    display: none;
+    animation: fadeInStage 0.24s ease;
+  }
+
+  .stage-panel.active {
+    display: block;
+  }
+
+  @keyframes fadeInStage {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-alt {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+
+  .stage-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .stage-title-wrap h2 {
+    margin: 0 0 3px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .stage-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+
+  .stage-desc {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    max-width: 780px;
+  }
+
+  .stage-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .grid-2-eq {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+
+  /* Toggle Switch Pill */
+  .toggle-pill {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--card-alt);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 13px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    transition: all 0.16s ease;
+  }
+
+  .toggle-pill:hover {
+    border-color: var(--cyan);
+  }
+
+  .toggle-pill.warn-on {
+    border-color: rgba(251, 113, 133, 0.72);
+    background: rgba(251, 113, 133, 0.15);
+    color: #fecdd3;
+    box-shadow: 0 0 18px rgba(251, 113, 133, 0.22);
+  }
+
+  .toggle-pill.safe-on {
+    border-color: rgba(52, 211, 153, 0.55);
+    background: rgba(52, 211, 153, 0.12);
+    color: var(--emerald);
+  }
+
+  .toggle-pill.amber-on {
+    border-color: rgba(251, 191, 36, 0.65);
+    background: rgba(251, 191, 36, 0.14);
+    color: var(--amber);
+  }
+
+  .toggle-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+  }
+
+  /* Canvas Wrappers */
+  .canvas-box {
+    position: relative;
+    background: radial-gradient(circle at 50% 0%, rgba(30, 58, 138, 0.24) 0%, rgba(11, 17, 32, 0.92) 72%);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .canvas-box canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .canvas-legend {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    background: rgba(11, 17, 32, 0.78);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    padding: 4px 10px;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Vector Bars */
+  .vec-card {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    margin-bottom: 10px;
+  }
+
+  .vec-card:last-child {
+    margin-bottom: 0;
+  }
+
+  .vec-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .vec-title {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .vec-subtitle {
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .vec-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .vec-row {
+    display: grid;
+    grid-template-columns: 76px 1fr 56px;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .vec-dim-lbl {
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .signed-bar-track {
+    position: relative;
+    height: 11px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .signed-bar-zero {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(148, 163, 184, 0.45);
+  }
+
+  .signed-bar-fill {
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    border-radius: 999px;
+    transition: left 0.22s ease, width 0.22s ease;
+  }
+
+  .vec-val {
+    text-align: right;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Matrix Grid (Stages 2 & 3) */
+  .matrix-wrap {
+    overflow-x: auto;
+  }
+
+  .matrix-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 5px;
+    font-family: var(--mono);
+    table-layout: fixed;
+  }
+
+  .matrix-table th {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 5px 4px;
+    text-align: center;
+  }
+
+  .matrix-table th.row-hdr {
+    text-align: right;
+    padding-right: 8px;
+    width: 72px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .matrix-table th.row-hdr:hover {
+    color: var(--text);
+    background: rgba(51, 65, 85, 0.4);
+  }
+
+  .matrix-table th.row-hdr.active-row {
+    color: var(--cyan);
+    background: var(--cyan-soft);
+  }
+
+  .matrix-table th.col-hdr.active-col {
+    color: var(--amber);
+  }
+
+  .m-cell {
+    position: relative;
+    height: 46px;
+    border-radius: 8px;
+    border: 1px solid rgba(51, 65, 85, 0.65);
+    text-align: center;
+    vertical-align: middle;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.25s ease;
+    user-select: none;
+  }
+
+  .m-cell:hover {
+    transform: scale(1.04);
+    z-index: 3;
+    border-color: var(--text);
+  }
+
+  .m-cell.active-row-cell {
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+  }
+
+  .m-cell.selected-cell {
+    border-color: var(--cyan) !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 0 16px rgba(56, 189, 248, 0.35) !important;
+    z-index: 4;
+  }
+
+  .m-cell.future-hint {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(251, 113, 133, 0.08),
+      rgba(251, 113, 133, 0.08) 5px,
+      transparent 5px,
+      transparent 10px
+    );
+  }
+
+  .m-cell.masked-inf {
+    background: rgba(251, 113, 133, 0.16) !important;
+    border-color: rgba(251, 113, 133, 0.48) !important;
+    color: var(--rose) !important;
+  }
+
+  .m-cell.masked-zero {
+    background: rgba(15, 23, 42, 0.72) !important;
+    border-color: rgba(251, 113, 133, 0.22) !important;
+    color: rgba(251, 113, 133, 0.55) !important;
+  }
+
+  .m-cell.peeking-hot {
+    border-color: var(--rose) !important;
+    box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.75), 0 0 14px rgba(251, 113, 133, 0.35);
+  }
+
+  .m-cell.sweep-dim {
+    opacity: 0.22;
+  }
+
+  .m-cell.sweep-lead {
+    border-color: var(--cyan);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  }
+
+  .cell-sub {
+    display: block;
+    font-size: 9px;
+    font-weight: 500;
+    opacity: 0.75;
+    margin-top: -1px;
+  }
+
+  /* Dot Product Breakdown */
+  .eq-box {
+    background: rgba(11, 17, 32, 0.75);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 13px;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+
+  .eq-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    color: var(--text-dim);
+  }
+
+  .term-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .term-chip {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 6px;
+    text-align: center;
+  }
+
+  .term-dim {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+
+  .term-mul {
+    font-size: 10.5px;
+    color: var(--text-dim);
+  }
+
+  .term-res {
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+
+  .sum-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(51, 65, 85, 0.75);
+    font-size: 12.5px;
+  }
+
+  .strike {
+    text-decoration: line-through;
+    color: var(--rose);
+    opacity: 0.75;
+  }
+
+  /* Saturation Compare Bars */
+  .sat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .sat-panel {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 11px;
+  }
+
+  .sat-panel.active-mode {
+    border-color: rgba(56, 189, 248, 0.55);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.12);
+  }
+
+  .sat-panel.active-warn {
+    border-color: rgba(251, 191, 36, 0.6);
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.14);
+  }
+
+  .sat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+
+  .prob-row {
+    display: grid;
+    grid-template-columns: 44px 1fr 40px;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+
+  .prob-track {
+    height: 8px;
+    background: rgba(15, 23, 42, 0.85);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .prob-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  /* Causal Leak Alert Banner */
+  .leak-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(251, 113, 133, 0.22) 0%, rgba(136, 19, 55, 0.25) 100%);
+    border: 1px solid rgba(251, 113, 133, 0.65);
+    color: #ffe4e6;
+    margin-bottom: 14px;
+    box-shadow: 0 0 22px rgba(251, 113, 133, 0.18);
+  }
+
+  .leak-banner.visible {
+    display: flex;
+  }
+
+  .leak-text {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .leak-text strong {
+    color: #fda4af;
+  }
+
+  /* Stage 3 Sub-step buttons */
+  .substep-bar {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: rgba(11, 17, 32, 0.72);
+    border: 1px solid var(--border);
+    gap: 3px;
+  }
+
+  .substep-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .substep-btn.active {
+    background: var(--card);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  /* Softmax Table */
+  .sm-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .sm-table th {
+    text-align: left;
+    color: var(--text-muted);
+    font-weight: 600;
+    padding: 6px 6px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10.5px;
+  }
+
+  .sm-table td {
+    padding: 6px 6px;
+    border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+  }
+
+  .sm-table tr.is-masked-row td {
+    color: rgba(251, 113, 133, 0.65);
+  }
+
+  .sm-table tr.is-peek-row td {
+    background: rgba(251, 113, 133, 0.14);
+    color: #fecdd3;
+  }
+
+  /* Stage 4 Weighted Sum Breakdown */
+  .contrib-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .contrib-row {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    align-items: center;
+    gap: 10px;
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  .contrib-row.top-contrib {
+    border-color: rgba(52, 211, 153, 0.5);
+    background: rgba(52, 211, 153, 0.08);
+  }
+
+  .contrib-row.peek-contrib {
+    border-color: rgba(251, 113, 133, 0.6);
+    background: rgba(251, 113, 133, 0.1);
+  }
+
+  .mini-4vec {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mini-dim-cell {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(51, 65, 85, 0.65);
+    border-radius: 6px;
+    padding: 4px 5px;
+    text-align: center;
+  }
+
+  .mini-dim-val {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .mini-dim-sub {
+    font-size: 9px;
+    color: var(--text-muted);
+  }
+
+  /* Stage 5 Multi-Head */
+  .mh-mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .mh-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card-alt);
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 8px 13px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.16s ease;
+  }
+
+  .mh-btn:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  .mh-btn.active[data-mh="0"] {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.55);
+  }
+  .mh-btn.active[data-mh="1"] {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border-color: rgba(251, 191, 36, 0.55);
+  }
+  .mh-btn.active[data-mh="2"] {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border-color: rgba(52, 211, 153, 0.55);
+  }
+  .mh-btn.active[data-mh="all"] {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(52, 211, 153, 0.18));
+    color: var(--text);
+    border-color: rgba(56, 189, 248, 0.6);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.16);
+  }
+
+  .parallel-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .head-card {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 12px;
+  }
+
+  .head-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .head-card-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .head-card-note {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin: 0 0 9px;
+    min-height: 32px;
+  }
+
+  .mini-hm {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 3px;
+    font-family: var(--mono);
+    table-layout: fixed;
+    margin-bottom: 9px;
+  }
+
+  .mini-hm th {
+    font-size: 9.5px;
+    color: var(--text-muted);
+    font-weight: 600;
+    padding: 2px 1px;
+    text-align: center;
+  }
+
+  .mini-hm th.rh {
+    text-align: right;
+    padding-right: 4px;
+    width: 40px;
+    cursor: pointer;
+  }
+
+  .mini-hm td {
+    height: 24px;
+    border-radius: 4px;
+    text-align: center;
+    font-size: 9.5px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(51, 65, 85, 0.45);
+  }
+
+  .mini-hm tr.sel-row td {
+    box-shadow: inset 0 0 0 1px rgba(241, 245, 249, 0.55);
+  }
+
+  /* 12-dim output bars */
+  .dim12-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .dim12-bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+  }
+
+  .dim12-well {
+    position: relative;
+    width: 100%;
+    height: 54px;
+    background: rgba(11, 17, 32, 0.85);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  .dim12-zero {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: rgba(148, 163, 184, 0.45);
+  }
+
+  .dim12-fill {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    border-radius: 3px;
+    transition: top 0.22s ease, height 0.22s ease;
+  }
+
+  .callout-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(11, 17, 32, 0.7);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  .footer-hint {
+    margin-top: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(51, 65, 85, 0.55);
+  }
+
+  kbd {
+    background: var(--card);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--text);
+    font-size: 10.5px;
+  }
+
+  /* Responsive */
+  @media (max-width: 1040px) {
+    .grid-2, .grid-2-eq, .parallel-3 {
+      grid-template-columns: 1fr;
+    }
+    .stage-tabs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 720px) {
+    .token-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .stage-tabs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sat-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Header -->
+  <header class="header">
+    <div class="brand">
+      <div class="top-nav-row">
+        <a class="hub-link" href="./index.html">&larr; Visual Lab Hub</a>
+        <span class="brand-kicker">Milestone 2 &middot; Transformer Core</span>
+      </div>
+      <h1>Causal Self-Attention &amp; Multi-Head Routing</h1>
+      <p class="brand-sub">
+        Step through real <span class="mono">Q, K, V</span> linear projections (<span class="mono">d<sub>k</sub>=4</span>), scaled dot-products, causal <span class="mono">tril(-&infin;)</span> masking, 60fps particle value routing, and 3-head concatenation <span class="mono">[h<sub>1</sub>&#8214;h<sub>2</sub>&#8214;h<sub>3</sub>]W<sub>O</sub></span>.
+      </p>
+    </div>
+    <div class="header-controls">
+      <div class="preset-group" role="group" aria-label="Sentence Preset">
+        <button class="preset-btn active" id="presetBtn0" data-preset="0">&ldquo;The cat sat on its mat&rdquo;</button>
+        <button class="preset-btn" id="presetBtn1" data-preset="1">&ldquo;Alice gave Bob her blue book&rdquo;</button>
+      </div>
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>60fps LIVE MATH</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sticky Stage Scrubber -->
+  <nav class="scrubber-shell" aria-label="Stage Scrubber">
+    <div class="scrubber-top">
+      <div class="transport">
+        <button class="ctrl-btn" id="btnPrev" title="Previous Stage (Left Arrow)">&larr; Prev</button>
+        <button class="ctrl-btn primary" id="btnPlay" title="Play / Pause Stages (Space)">&#9654; Play</button>
+        <button class="ctrl-btn" id="btnNext" title="Next Stage (Right Arrow)">Next &rarr;</button>
+      </div>
+
+      <div class="stage-tabs" role="tablist">
+        <button class="stage-tab active" id="stageTab1" data-stage="1" role="tab">
+          <span class="stage-num">1</span> Q, K, V
+        </button>
+        <button class="stage-tab" id="stageTab2" data-stage="2" role="tab">
+          <span class="stage-num">2</span> Q&middot;K&#7488; / &radic;d&#8342;
+        </button>
+        <button class="stage-tab" id="stageTab3" data-stage="3" role="tab">
+          <span class="stage-num">3</span> Mask &amp; Softmax
+        </button>
+        <button class="stage-tab" id="stageTab4" data-stage="4" role="tab">
+          <span class="stage-num">4</span> Value Routing
+        </button>
+        <button class="stage-tab" id="stageTab5" data-stage="5" role="tab">
+          <span class="stage-num">5</span> Multi-Head
+        </button>
+      </div>
+
+      <div class="head-mini-bar" id="globalHeadBar" title="Switch active attention head for Stages 1-4">
+        <button class="head-mini-btn" data-head="0" id="gHead0">H1 Prev</button>
+        <button class="head-mini-btn active" data-head="1" id="gHead1">H2 Coref</button>
+        <button class="head-mini-btn" data-head="2" id="gHead2">H3 Phrase</button>
+      </div>
+    </div>
+    <div class="play-progress-track">
+      <div class="play-progress-fill" id="playProgressFill"></div>
+    </div>
+  </nav>
+
+  <!-- Persistent Interactive Token Strip -->
+  <section class="token-strip-card" aria-label="Query Token Selector">
+    <div class="token-strip-head">
+      <div class="strip-label">
+        <strong>Click any token to inspect as Query <span class="mono" style="color:var(--cyan)">i</span>:</strong>
+        <span id="querySummaryText" class="mono" style="color:var(--text-dim)"></span>
+      </div>
+      <div class="pipeline-crumbs" id="pipelineCrumbs">
+        <span class="crumb" data-crumb="1">x&#8348; &rarr; Q,K,V</span>
+        <span class="crumb-arrow">&rarr;</span>
+        <span class="crumb" data-crumb="2">Q&middot;K&#7488;/&radic;4</span>
+        <span class="crumb-arrow">&rarr;</span>
+        <span class="crumb" data-crumb="3">tril(-&infin;) &rarr; softmax</span>
+        <span class="crumb-arrow">&rarr;</span>
+        <span class="crumb" data-crumb="4">&Sigma; &alpha;&middot;V</span>
+        <span class="crumb-arrow">&rarr;</span>
+        <span class="crumb" data-crumb="5">[h&#8321;&#8214;h&#8322;&#8214;h&#8323;]W&#8338;</span>
+      </div>
+    </div>
+    <div class="token-grid" id="tokenStrip"></div>
+  </section>
+
+  <!-- ===================== STAGE 1: Q, K, V PROJECTIONS ===================== -->
+  <section class="stage-panel active" id="stagePanel1">
+    <div class="card">
+      <div class="stage-header">
+        <div class="stage-title-wrap">
+          <h2><span class="stage-tag">STAGE 1</span> Q, K, V Linear Projections</h2>
+          <p class="stage-desc">
+            Every token embedding <span class="mono">x&#7522; &isin; &Ropf;&#185;&#178;</span> is linearly projected through three learned matrices into <span class="mono">d<sub>k</sub> = 4</span> vectors:
+            <span style="color:var(--cyan);font-weight:600">Q (what I seek)</span>,
+            <span style="color:var(--amber);font-weight:600">K (what I advertise)</span>, and
+            <span style="color:var(--emerald);font-weight:600">V (what I share)</span>.
+          </p>
+        </div>
+        <div class="stage-actions">
+          <span class="callout-pill" id="s1HeadBadge"></span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="canvas-box" style="height: 365px;">
+            <canvas id="canvasStage1"></canvas>
+            <div class="canvas-legend">
+              <span class="legend-item"><span class="swatch" style="background:var(--cyan)"></span>Q = x&middot;W<sub>Q</sub></span>
+              <span class="legend-item"><span class="swatch" style="background:var(--amber)"></span>K = x&middot;W<sub>K</sub></span>
+              <span class="legend-item"><span class="swatch" style="background:var(--emerald)"></span>V = x&middot;W<sub>V</sub></span>
+            </div>
+          </div>
+
+          <div class="card-alt" style="margin-top: 12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+              <span class="mono" style="font-size:11.5px;color:var(--text-dim);font-weight:700;">ALL 6 TOKENS &mdash; LIVE Q / K / V SIGNATURES (CLICK TO FOCUS)</span>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted);">d<sub>k</sub> = 4 dims</span>
+            </div>
+            <div id="s1AllTokensMini" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="vec-card" style="border-color: rgba(56, 189, 248, 0.4);">
+            <div class="vec-header">
+              <span class="vec-title" style="color:var(--cyan);" id="s1QTitle">Q</span>
+              <span class="vec-subtitle">&ldquo;What I seek&rdquo;</span>
+            </div>
+            <div class="vec-rows" id="s1QBars"></div>
+          </div>
+
+          <div class="vec-card" style="border-color: rgba(251, 191, 36, 0.4);">
+            <div class="vec-header">
+              <span class="vec-title" style="color:var(--amber);" id="s1KTitle">K</span>
+              <span class="vec-subtitle">&ldquo;What I advertise&rdquo;</span>
+            </div>
+            <div class="vec-rows" id="s1KBars"></div>
+          </div>
+
+          <div class="vec-card" style="border-color: rgba(52, 211, 153, 0.4);">
+            <div class="vec-header">
+              <span class="vec-title" style="color:var(--emerald);" id="s1VTitle">V</span>
+              <span class="vec-subtitle">&ldquo;What I share&rdquo;</span>
+            </div>
+            <div class="vec-rows" id="s1VBars"></div>
+          </div>
+
+          <div class="card-alt" style="margin-top:10px;font-size:12.5px;color:var(--text-dim);" id="s1InsightBox"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== STAGE 2: SCALED DOT-PRODUCT ===================== -->
+  <section class="stage-panel" id="stagePanel2">
+    <div class="card">
+      <div class="stage-header">
+        <div class="stage-title-wrap">
+          <h2><span class="stage-tag">STAGE 2</span> Scaled Dot-Product Affinity (<span class="mono">Q &middot; K&#7488; / &radic;d<sub>k</sub></span>)</h2>
+          <p class="stage-desc">
+            Every query <span class="mono">Q&#7522;</span> takes a dot product with every key <span class="mono">K&#11388;</span>. Dividing by <span class="mono">&radic;d<sub>k</sub> = &radic;4 = 2</span> keeps logits in a healthy range so Softmax does not saturate into razor-sharp one-hot spikes with vanishing gradients.
+          </p>
+        </div>
+        <div class="stage-actions">
+          <button class="toggle-pill safe-on" id="btnToggleScale">
+            <span class="toggle-dot"></span>
+            <span id="scaleToggleLabel">1/&radic;d&#8342; Scaling: ON (&divide; 2.0)</span>
+          </button>
+          <button class="ctrl-btn" id="btnReplaySweep">&#8635; Replay Row Sweep</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="card-alt">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+              <span class="mono" style="font-size:11.5px;color:var(--text-dim);font-weight:700;">6 &times; 6 AFFINITY SCORE MATRIX (HOVER OR CLICK ANY CELL)</span>
+              <span class="mono" style="font-size:10.5px;color:var(--rose);">hatched = future (j &gt; i)</span>
+            </div>
+            <div class="matrix-wrap">
+              <table class="matrix-table" id="stage2Matrix"></table>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="eq-box">
+            <div class="eq-title">
+              <span id="s2PairLabel" style="font-weight:700;color:var(--text);">Cell (i, j)</span>
+              <span id="s2PairRole" style="font-size:11px;color:var(--text-muted);"></span>
+            </div>
+            <div class="term-grid" id="s2TermGrid"></div>
+            <div class="sum-line" id="s2SumLine"></div>
+          </div>
+
+          <div class="card-alt">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;">
+              <span class="mono" style="font-size:11.5px;color:var(--text-dim);font-weight:700;">SOFTMAX SATURATION CHECK &mdash; ROW <span id="s2RowTokName" style="color:var(--cyan)"></span></span>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted);">lower entropy = sharper spike</span>
+            </div>
+            <div class="sat-grid" id="s2SatGrid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== STAGE 3: CAUSAL MASK & SOFTMAX ===================== -->
+  <section class="stage-panel" id="stagePanel3">
+    <div class="card">
+      <div class="stage-header">
+        <div class="stage-title-wrap">
+          <h2><span class="stage-tag">STAGE 3</span> Causal Mask (<span class="mono">tril</span>) &amp; Softmax Normalization</h2>
+          <p class="stage-desc">
+            Autoregressive LLMs must predict the next token without seeing the future. A triangular mask sets all future scores (<span class="mono">j &gt; i</span>) to <span class="mono" style="color:var(--rose)">-&infin;</span> before Softmax turns them into exact <span class="mono">0.00</span> weights.
+          </p>
+        </div>
+        <div class="stage-actions">
+          <button class="toggle-pill safe-on" id="btnToggleMask">
+            <span class="toggle-dot"></span>
+            <span id="maskToggleLabel">Causal Mask: ON (GPT)</span>
+          </button>
+          <div class="substep-bar" role="group" aria-label="Mask Animation Phase">
+            <button class="substep-btn" id="s3Phase0" data-phase="0">1. Scores</button>
+            <button class="substep-btn" id="s3Phase1" data-phase="1">2. -&infin; Veil</button>
+            <button class="substep-btn active" id="s3Phase2" data-phase="2">3. Softmax &alpha;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Causal Leak Warning Banner -->
+      <div class="leak-banner" id="causalLeakBanner">
+        <div class="leak-text" id="causalLeakText"></div>
+        <button class="ctrl-btn" id="btnInspectCheat" style="border-color:rgba(251,113,133,0.7);color:#ffe4e6;background:rgba(251,113,133,0.18);">
+          Focus Cheating Verb &rarr;
+        </button>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="card-alt">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+              <span class="mono" style="font-size:11.5px;color:var(--text-dim);font-weight:700;" id="s3MatrixTitle">CAUSAL ATTENTION WEIGHTS &alpha;&#7522;,&#11388;</span>
+              <button class="ctrl-btn" id="btnReplayVeil" style="padding:4px 9px;font-size:11px;">&#8635; Animate Veil &rarr; Softmax</button>
+            </div>
+            <div class="matrix-wrap">
+              <table class="matrix-table" id="stage3Matrix"></table>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card-alt" style="margin-bottom: 12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+              <span class="mono" style="font-size:11.5px;color:var(--text-dim);font-weight:700;">ROW SOFTMAX BREAKDOWN &mdash; QUERY <span id="s3RowTok" style="color:var(--cyan)"></span></span>
+              <span class="mono" style="font-size:11px;color:var(--emerald);" id="s3SumCheck">&Sigma;&alpha; = 1.000</span>
+            </div>
+            <table class="sm-table" id="stage3SoftmaxTable"></table>
+          </div>
+
+          <div class="canvas-box" style="height: 126px;">
+            <canvas id="canvasStage3Peek"></canvas>
+            <div class="canvas-legend" style="bottom:6px;left:10px;font-size:10px;">
+              <span class="legend-item"><span class="swatch" style="background:var(--emerald)"></span>Causal past (j &le; i)</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--rose)"></span>Forbidden future (j &gt; i)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== STAGE 4: VALUE ROUTING & WEIGHTED BLEND ===================== -->
+  <section class="stage-panel" id="stagePanel4">
+    <div class="card">
+      <div class="stage-header">
+        <div class="stage-title-wrap">
+          <h2><span class="stage-tag">STAGE 4</span> Value Routing &amp; Weighted Blend (<span class="mono">out&#7522; = &Sigma; &alpha;&#7522;,&#11388; &middot; V&#11388;</span>)</h2>
+          <p class="stage-desc">
+            Attention weights <span class="mono">&alpha;&#7522;,&#11388;</span> act as dynamic routing valves. Information flows along curved Bezier arcs from attended tokens into query token <span class="mono">i</span>, blending their value vectors <span class="mono">V&#11388;</span> into a new contextualized vector <span class="mono">out&#7522;</span>.
+          </p>
+        </div>
+        <div class="stage-actions">
+          <span class="callout-pill" id="s4RoutingStatus"></span>
+        </div>
+      </div>
+
+      <div class="canvas-box" style="height: 340px; margin-bottom: 14px;">
+        <canvas id="canvasStage4"></canvas>
+        <div class="canvas-legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--emerald)"></span>Value flow &alpha;&#7522;,&#11388; (speed &amp; width &prop; weight)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--cyan)"></span>Active Query hub i</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--rose)"></span>Masked / Causal Leak</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card-alt">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;">
+            <span class="mono" style="font-size:11.5px;color:var(--text-dim);font-weight:700;">WEIGHTED VALUE CONTRIBUTIONS (&alpha;&#7522;,&#11388; &times; V&#11388;)</span>
+            <span class="mono" style="font-size:10.5px;color:var(--text-muted);" id="s4ActiveCount"></span>
+          </div>
+          <div class="contrib-grid" id="s4ContribList"></div>
+        </div>
+
+        <div class="card-alt">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;">
+            <span class="mono" style="font-size:11.5px;color:var(--emerald);font-weight:700;" id="s4OutTitle">BLENDED OUTPUT out&#7522; &isin; &Ropf;&#8308;</span>
+            <span class="mono" style="font-size:10.5px;color:var(--text-muted);">contextual vector</span>
+          </div>
+          <div class="vec-rows" id="s4OutputBars" style="margin-bottom: 12px;"></div>
+          <div style="padding-top:10px;border-top:1px solid rgba(51,65,85,0.65);font-size:12.5px;color:var(--text-dim);" id="s4BlendNarrative"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== STAGE 5: MULTI-HEAD ATTENTION ===================== -->
+  <section class="stage-panel" id="stagePanel5">
+    <div class="card">
+      <div class="stage-header">
+        <div class="stage-title-wrap">
+          <h2><span class="stage-tag">STAGE 5</span> Multi-Head Attention (3 Parallel Heads + Concat &rarr; <span class="mono">W<sub>O</sub></span>)</h2>
+          <p class="stage-desc">
+            A single attention head can only focus on one relationship at a time. Multi-head attention runs 3 specialized heads in parallel &mdash; each with its own <span class="mono">W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub></span> &mdash; then concatenates <span class="mono">[h<sub>1</sub> &#8214; h<sub>2</sub> &#8214; h<sub>3</sub>]</span> and projects via <span class="mono">W<sub>O</sub></span> back to model dimension <span class="mono">C = 12</span>.
+          </p>
+        </div>
+      </div>
+
+      <div class="mh-mode-bar" role="tablist">
+        <button class="mh-btn" data-mh="0" id="mhBtn0">
+          <span class="swatch" style="background:var(--cyan)"></span>Head 1 &middot; Previous Token
+        </button>
+        <button class="mh-btn" data-mh="1" id="mhBtn1">
+          <span class="swatch" style="background:var(--amber)"></span>Head 2 &middot; Coreference / Subject
+        </button>
+        <button class="mh-btn" data-mh="2" id="mhBtn2">
+          <span class="swatch" style="background:var(--emerald)"></span>Head 3 &middot; Local Context / Phrase
+        </button>
+        <button class="mh-btn active" data-mh="all" id="mhBtnAll">
+          &#9733; All 3 Heads Parallel + Concat &rarr; W<sub>O</sub>
+        </button>
+      </div>
+
+      <!-- Single Head Detailed View -->
+      <div id="mhSingleView" style="display:none;">
+        <div class="grid-2">
+          <div class="card-alt">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+              <span class="mono" style="font-size:12px;font-weight:700;" id="mhSingleTitle"></span>
+              <span class="mono" style="font-size:11px;color:var(--text-muted);" id="mhSinglePattern"></span>
+            </div>
+            <div class="matrix-wrap">
+              <table class="matrix-table" id="mhSingleMatrix"></table>
+            </div>
+          </div>
+          <div>
+            <div class="canvas-box" style="height: 290px; margin-bottom: 12px;">
+              <canvas id="canvasStage5Single"></canvas>
+              <div class="canvas-legend" style="font-size:10.5px;">
+                <span class="legend-item" id="mhSingleLegend"></span>
+              </div>
+            </div>
+            <div class="card-alt" id="mhSingleExplain" style="font-size:12.5px;color:var(--text-dim);"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- All 3 Heads Parallel + Concat View -->
+      <div id="mhParallelView">
+        <div class="parallel-3" id="mhParallelCards">
+          <!-- Head 1 Card -->
+          <div class="head-card" style="border-color:rgba(56,189,248,0.35);">
+            <div class="head-card-top">
+              <span class="head-card-title" style="color:var(--cyan);">
+                <span class="swatch" style="background:var(--cyan)"></span>Head 1 &middot; Previous Token
+              </span>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted);">d<sub>k</sub>=4</span>
+            </div>
+            <p class="head-card-note" id="mhNote0"></p>
+            <table class="mini-hm" id="miniHm0"></table>
+            <div class="canvas-box" style="height: 92px; margin-bottom: 8px;">
+              <canvas id="canvasMiniArc0"></canvas>
+            </div>
+            <div class="mono" style="font-size:10.5px;color:var(--cyan);margin-bottom:4px;" id="mhVecLbl0">h&#8321;</div>
+            <div class="mini-4vec" id="mhVec0"></div>
+          </div>
+
+          <!-- Head 2 Card -->
+          <div class="head-card" style="border-color:rgba(251,191,36,0.35);">
+            <div class="head-card-top">
+              <span class="head-card-title" style="color:var(--amber);">
+                <span class="swatch" style="background:var(--amber)"></span>Head 2 &middot; Coreference
+              </span>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted);">d<sub>k</sub>=4</span>
+            </div>
+            <p class="head-card-note" id="mhNote1"></p>
+            <table class="mini-hm" id="miniHm1"></table>
+            <div class="canvas-box" style="height: 92px; margin-bottom: 8px;">
+              <canvas id="canvasMiniArc1"></canvas>
+            </div>
+            <div class="mono" style="font-size:10.5px;color:var(--amber);margin-bottom:4px;" id="mhVecLbl1">h&#8322;</div>
+            <div class="mini-4vec" id="mhVec1"></div>
+          </div>
+
+          <!-- Head 3 Card -->
+          <div class="head-card" style="border-color:rgba(52,211,153,0.35);">
+            <div class="head-card-top">
+              <span class="head-card-title" style="color:var(--emerald);">
+                <span class="swatch" style="background:var(--emerald)"></span>Head 3 &middot; Local Phrase
+              </span>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted);">d<sub>k</sub>=4</span>
+            </div>
+            <p class="head-card-note" id="mhNote2"></p>
+            <table class="mini-hm" id="miniHm2"></table>
+            <div class="canvas-box" style="height: 92px; margin-bottom: 8px;">
+              <canvas id="canvasMiniArc2"></canvas>
+            </div>
+            <div class="mono" style="font-size:10.5px;color:var(--emerald);margin-bottom:4px;" id="mhVecLbl2">h&#8323;</div>
+            <div class="mini-4vec" id="mhVec2"></div>
+          </div>
+        </div>
+
+        <!-- Concat + W_O Pipeline -->
+        <div class="card-alt">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <span class="mono" style="font-size:12px;font-weight:700;color:var(--text);">
+              CONCATENATE &amp; OUTPUT PROJECTION &mdash; <span style="color:var(--cyan)" id="concatTokTitle"></span>
+            </span>
+            <span class="mono" style="font-size:11px;color:var(--text-muted);">
+              [h&#8321;(4) &#8214; h&#8322;(4) &#8214; h&#8323;(4)] = 12 dims &rarr; W&#8338;(12&times;12) &rarr; &Delta;x&#7522; &isin; &Ropf;&#185;&#178; (C = 12)
+            </span>
+          </div>
+
+          <div class="canvas-box" style="height: 158px; margin-bottom: 12px;">
+            <canvas id="canvasConcatWO"></canvas>
+          </div>
+
+          <div class="grid-2-eq">
+            <div>
+              <div class="mono" style="font-size:11px;color:var(--text-dim);margin-bottom:4px;">
+                1. Concatenated Heads <span style="color:var(--cyan)">[h&#8321;</span> &#8214; <span style="color:var(--amber)">h&#8322;</span> &#8214; <span style="color:var(--emerald)">h&#8323;]</span> (12 dims)
+              </div>
+              <div class="dim12-grid" id="concatBars12"></div>
+            </div>
+            <div>
+              <div class="mono" style="font-size:11px;color:var(--text-dim);margin-bottom:4px;">
+                2. Mixed Residual Update <span style="color:var(--violet)">&Delta;x&#7522; = concat &middot; W&#8338;</span> (C = 12)
+              </div>
+              <div class="dim12-grid" id="woBars12"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer Shortcuts -->
+  <footer class="footer-hint">
+    <span>All Q, K, V, dot-products, masks, softmax weights, and W<sub>O</sub> outputs are computed live from real matrices &mdash; zero hardcoded heatmaps.</span>
+    <span>Shortcuts: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> Stage &middot; <kbd>Space</kbd> Play/Pause &middot; <kbd>1</kbd>-<kbd>6</kbd> Query Token &middot; <kbd>M</kbd> Mask &middot; <kbd>S</kbd> &radic;d<sub>k</sub></span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // =========================================================================
+  // 1. REAL LINEAR ALGEBRA MODEL (C = 12, 3 Heads x d_k = 4)
+  // =========================================================================
+  const PI = Math.PI;
+  const COS = Math.cos;
+  const SIN = Math.sin;
+
+  function posFeat(t) {
+    const a = PI / 3;
+    return [
+      +COS(t * a).toFixed(3),
+      +SIN(t * a).toFixed(3),
+      +COS(2 * t * a).toFixed(3),
+      +SIN(2 * t * a).toFixed(3)
+    ];
+  }
+
+  function blockW(offset, B4) {
+    const W = Array.from({ length: 12 }, () => [0, 0, 0, 0]);
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        W[offset + r][c] = B4[r][c];
+      }
+    }
+    return W;
+  }
+
+  function matmul(A, B) {
+    const rows = A.length;
+    const cols = B[0].length;
+    const inner = B.length;
+    const out = Array.from({ length: rows }, () => new Array(cols).fill(0));
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < cols; j++) {
+        let s = 0;
+        for (let k = 0; k < inner; k++) s += A[i][k] * B[k][j];
+        out[i][j] = s;
+      }
+    }
+    return out;
+  }
+
+  function dotVec(a, b) {
+    let s = 0;
+    for (let i = 0; i < a.length; i++) s += a[i] * b[i];
+    return s;
+  }
+
+  function softmaxRow(scores) {
+    let maxVal = -Infinity;
+    for (let i = 0; i < scores.length; i++) {
+      if (scores[i] > maxVal) maxVal = scores[i];
+    }
+    const exps = scores.map(v => (v === -Infinity ? 0 : Math.exp(v - maxVal)));
+    let sum = 0;
+    for (let i = 0; i < exps.length; i++) sum += exps[i];
+    return {
+      maxVal,
+      exps,
+      sum,
+      probs: exps.map(e => (sum > 0 ? e / sum : 0))
+    };
+  }
+
+  function entropyBits(probs) {
+    let h = 0;
+    for (let i = 0; i < probs.length; i++) {
+      if (probs[i] > 1e-9) h -= probs[i] * Math.log2(probs[i]);
+    }
+    return h;
+  }
+
+  // Two 6-token sentence presets with structured 12-dim embeddings:
+  // dims 0..3: sinusoidal position phase
+  // dims 4..7: coreference / syntactic role [subj, verb, obj, poss/det]
+  // dims 8..11: local phrase role [verb_anchor, prep_recip, mod_poss, head_noun]
+  const PRESETS = [
+    {
+      name: '"The cat sat on its mat"',
+      tokens: ["The", "cat", "sat", "on", "its", "mat"],
+      roles: ["DET", "SUBJ", "VERB", "PREP", "POSS", "OBJ"],
+      defaultQuery: 4, // "its" -> "cat"
+      cheatVerbIdx: 2, // "sat"
+      cheatTargetIdx: 5, // "mat"
+      sem: [
+        [0.10, 0.00, 0.00, 0.40], // The
+        [1.00, 0.00, 0.00, 0.10], // cat
+        [0.00, 1.00, 0.00, 0.00], // sat
+        [0.00, 0.10, 0.30, 0.10], // on
+        [0.10, 0.00, 0.00, 1.00], // its
+        [0.00, 0.00, 1.00, 0.00]  // mat
+      ],
+      phr: [
+        [0.10, 0.00, 0.60, 0.00], // The
+        [0.20, 0.00, 0.00, 0.70], // cat
+        [1.00, 0.00, 0.00, 0.00], // sat
+        [0.00, 1.00, 0.10, 0.00], // on
+        [0.00, 0.10, 1.00, 0.00], // its
+        [0.00, 0.00, 0.00, 1.00]  // mat
+      ],
+      headNotes: [
+        'Each token rotates its position backward by 1 step: "cat"→"The", "sat"→"cat", "mat"→"its".',
+        'Links pronouns & verbs to the grammatical subject: "its"→"cat" and "sat"→"cat".',
+        'Groups local prepositional phrase structure: "mat"→"on"+"its", and "on"→"sat".'
+      ]
+    },
+    {
+      name: '"Alice gave Bob her blue book"',
+      tokens: ["Alice", "gave", "Bob", "her", "blue", "book"],
+      roles: ["SUBJ", "VERB", "RECIP", "POSS", "ADJ", "OBJ"],
+      defaultQuery: 3, // "her" -> "Alice"
+      cheatVerbIdx: 1, // "gave"
+      cheatTargetIdx: 5, // "book"
+      sem: [
+        [1.00, 0.00, 0.00, 0.10], // Alice
+        [0.00, 1.00, 0.00, 0.00], // gave
+        [0.30, 0.10, 0.40, 0.10], // Bob
+        [0.10, 0.00, 0.00, 1.00], // her
+        [0.00, 0.00, 0.30, 0.40], // blue
+        [0.00, 0.00, 1.00, 0.00]  // book
+      ],
+      phr: [
+        [0.20, 0.00, 0.00, 0.60], // Alice
+        [1.00, 0.00, 0.00, 0.00], // gave
+        [0.00, 1.00, 0.00, 0.10], // Bob
+        [0.00, 0.55, 0.70, 0.00], // her
+        [0.00, 0.10, 1.00, 0.00], // blue
+        [0.00, 0.00, 0.00, 1.00]  // book
+      ],
+      headNotes: [
+        'Each token attends sharply to t-1: "gave"→"Alice", "Bob"→"gave", "book"→"blue".',
+        'Resolves possessive coreference & subject: "her"→"Alice" and "gave"→"Alice".',
+        'Binds noun phrase & verb complement: "book"→"blue"+"her", and "Bob"→"gave".'
+      ]
+    }
+  ];
+
+  // Shared learned weight matrices across both sentences!
+  const ang = PI / 3;
+  const s1 = 1.65;
+  const HEAD_DEFS = [
+    {
+      id: 0,
+      shortName: "H1 Prev",
+      name: "Head 1 · Previous Token",
+      color: "#38bdf8",
+      rgb: "56, 189, 248",
+      dimLabels: ["cos θ", "sin θ", "cos 2θ", "sin 2θ"],
+      vLabels: ["pos_c1", "pos_s1", "subj_v", "act_v"],
+      WQ: blockW(0, [
+        [s1 * COS(ang), -s1 * SIN(ang), 0, 0],
+        [s1 * SIN(ang),  s1 * COS(ang), 0, 0],
+        [0, 0, s1 * COS(2 * ang), -s1 * SIN(2 * ang)],
+        [0, 0, s1 * SIN(2 * ang),  s1 * COS(2 * ang)]
+      ]),
+      WK: blockW(0, [
+        [s1, 0, 0, 0],
+        [0, s1, 0, 0],
+        [0, 0, s1, 0],
+        [0, 0, 0, s1]
+      ]),
+      WV: (() => {
+        const W = blockW(0, [
+          [1.1, 0.2, 0.0, 0.0],
+          [-0.2, 1.1, 0.0, 0.0],
+          [0.0, 0.0, 0.6, -0.3],
+          [0.0, 0.0, 0.3, 0.6]
+        ]);
+        W[4][2] = 1.2; W[5][3] = 1.3; W[6][2] = -0.9; W[7][3] = -0.7;
+        return W;
+      })()
+    },
+    {
+      id: 1,
+      shortName: "H2 Coref",
+      name: "Head 2 · Coreference / Subject",
+      color: "#fbbf24",
+      rgb: "251, 191, 36",
+      dimLabels: ["Agent", "Action", "Object", "Link"],
+      vLabels: ["Agent", "Action", "Object", "Link"],
+      WQ: blockW(4, [
+        [1.4, 0.2, 0.0, 0.9], // subj
+        [2.2, 0.3, 2.3, 0.0], // verb -> seeks subj AND future obj!
+        [0.9, 1.1, 1.5, 0.8], // obj
+        [2.6, 0.0, 0.1, 0.2]  // poss -> seeks subj!
+      ]),
+      WK: blockW(4, [
+        [2.2, 0.0, 0.0, 0.0],
+        [0.0, 2.0, 0.0, 0.0],
+        [0.0, 0.0, 2.4, 0.0],
+        [0.0, 0.0, 0.0, 1.4]
+      ]),
+      WV: (() => {
+        const W = blockW(4, [
+          [1.8, 0.1, -0.2, 0.3],
+          [0.2, 1.7, 0.3, -0.3],
+          [-0.2, 0.2, 1.9, 0.1],
+          [0.3, -0.3, 0.2, 1.5]
+        ]);
+        W[0][0] += 0.15; W[1][1] -= 0.15;
+        return W;
+      })()
+    },
+    {
+      id: 2,
+      shortName: "H3 Phrase",
+      name: "Head 3 · Local Context / Phrase",
+      color: "#34d399",
+      rgb: "52, 211, 153",
+      dimLabels: ["Verb", "Prep/Rec", "Modifier", "Noun"],
+      vLabels: ["Verb_ctx", "Prep_ctx", "Mod_ctx", "Noun_ctx"],
+      WQ: blockW(8, [
+        [0.6, 0.0, 0.3, 1.8], // verb -> noun
+        [2.4, 0.4, 0.2, 0.0], // prep/recip -> verb
+        [0.4, 1.8, 0.5, 0.2], // mod/poss -> prep/recip
+        [0.1, 2.0, 2.0, 0.2]  // head noun -> prep & mod
+      ]),
+      WK: blockW(8, [
+        [2.2, 0.0, 0.0, 0.0],
+        [0.0, 2.1, 0.0, 0.0],
+        [0.0, 0.0, 2.1, 0.0],
+        [0.0, 0.0, 0.0, 1.9]
+      ]),
+      WV: (() => {
+        const W = blockW(8, [
+          [1.7, -0.2, 0.2, 0.1],
+          [-0.1, 1.6, 0.4, -0.2],
+          [0.2, 0.3, 1.7, 0.2],
+          [-0.2, 0.1, -0.3, 1.8]
+        ]);
+        W[4][3] += 0.3; W[5][0] += 0.25;
+        return W;
+      })()
+    }
+  ];
+
+  // Learned output projection W_O (12 x 12) mixing all 3 heads back to C = 12
+  const W_O = Array.from({ length: 12 }, (_, r) =>
+    Array.from({ length: 12 }, (_, c) => {
+      if (r === c) return 0.58;
+      if ((r + 4) % 12 === c) return 0.28;
+      if ((r + 8) % 12 === c) return -0.22;
+      if ((r + 1) % 12 === c) return 0.14;
+      if ((r + 5) % 12 === c) return -0.11;
+      return 0;
+    })
+  );
+
+  function buildX(preset) {
+    return preset.tokens.map((_, t) => [...posFeat(t), ...preset.sem[t], ...preset.phr[t]]);
+  }
+
+  function computeHead(X, headDef, useScale, useMask) {
+    const Q = matmul(X, headDef.WQ);
+    const K = matmul(X, headDef.WK);
+    const V = matmul(X, headDef.WV);
+    const d_k = 4;
+    const denom = useScale ? Math.sqrt(d_k) : 1.0;
+
+    const rawDots = [];
+    const scaledScores = [];
+    const maskedScores = [];
+    const softmaxDetails = [];
+    const weights = [];
+
+    for (let i = 0; i < 6; i++) {
+      const rRow = [];
+      const sRow = [];
+      const mRow = [];
+      for (let j = 0; j < 6; j++) {
+        const d = dotVec(Q[i], K[j]);
+        const sc = d / denom;
+        rRow.push(d);
+        sRow.push(sc);
+        mRow.push(useMask && j > i ? -Infinity : sc);
+      }
+      rawDots.push(rRow);
+      scaledScores.push(sRow);
+      maskedScores.push(mRow);
+      const sm = softmaxRow(mRow);
+      softmaxDetails.push(sm);
+      weights.push(sm.probs);
+    }
+
+    const out = matmul(weights, V);
+    return { Q, K, V, rawDots, scaledScores, maskedScores, softmaxDetails, weights, out };
+  }
+
+  // =========================================================================
+  // 2. APPLICATION STATE
+  // =========================================================================
+  const state = {
+    presetIdx: 0,
+    stage: 1,            // 1..5
+    queryIdx: 4,         // selected query token i
+    keyIdx: 1,           // selected key token j (for Stage 2 breakdown)
+    activeHead: 1,       // 0=H1, 1=H2, 2=H3 (used in Stages 1-4)
+    mhMode: "all",       // "0", "1", "2", or "all" (Stage 5)
+    useScale: true,      // Stage 2 toggle: 1/sqrt(d_k)
+    useMask: true,       // Stage 3 toggle: causal mask ON/OFF
+    stage3Phase: 2,      // 0=scores, 1=-inf veil, 2=softmax
+    playing: false,
+    playTimer: 0,
+    playStageDuration: 5.5,
+    sweepProgress: 6.5,  // Stage 2 row sweep animation (0..6.5)
+    veilAnim: 1.0,       // Stage 3 veil drop animation (0..1)
+    stage3AutoSeq: false,
+    stage3SeqTime: 0,
+    t: 0,
+    lastFrame: 0,
+    cache: null
+  };
+
+  function recompute() {
+    const preset = PRESETS[state.presetIdx];
+    const X = buildX(preset);
+    const heads = HEAD_DEFS.map(hd => computeHead(X, hd, state.useScale, state.useMask));
+    // Also compute scaled & unscaled for Stage 2 comparison panel
+    const hd = HEAD_DEFS[state.activeHead];
+    const compareScaled = computeHead(X, hd, true, state.useMask);
+    const compareUnscaled = computeHead(X, hd, false, state.useMask);
+
+    // Concat & W_O for every token
+    const concat = [];
+    for (let i = 0; i < 6; i++) {
+      concat.push([...heads[0].out[i], ...heads[1].out[i], ...heads[2].out[i]]);
+    }
+    const woOut = matmul(concat, W_O);
+
+    state.cache = { preset, X, heads, compareScaled, compareUnscaled, concat, woOut };
+  }
+
+  // =========================================================================
+  // 3. COLOR & FORMATTING HELPERS
+  // =========================================================================
+  function fmt(n, digits = 2) {
+    if (n === -Infinity) return "-∞";
+    const s = n.toFixed(digits);
+    return s === "-0.00" ? "0.00" : s;
+  }
+
+  function signedFmt(n, digits = 2) {
+    if (n === -Infinity) return "-∞";
+    const v = Math.abs(n) < 1e-4 ? 0 : n;
+    return (v >= 0 ? "+" : "") + v.toFixed(digits);
+  }
+
+  function scoreBg(val, maxAbs = 3.5) {
+    const norm = Math.max(-1, Math.min(1, val / maxAbs));
+    if (norm >= 0) {
+      const a = 0.08 + norm * 0.56;
+      return `rgba(56, 189, 248, ${a.toFixed(3)})`;
+    } else {
+      const a = 0.08 + (-norm) * 0.45;
+      return `rgba(251, 113, 133, ${a.toFixed(3)})`;
+    }
+  }
+
+  function probBg(p, rgb = "52, 211, 153") {
+    const a = 0.05 + Math.pow(Math.max(0, Math.min(1, p)), 0.82) * 0.72;
+    return `rgba(${rgb}, ${a.toFixed(3)})`;
+  }
+
+  function textColorForProb(p) {
+    return p > 0.48 ? "#0b1120" : "#f1f5f9";
+  }
+
+  function makeSignedBarRow(label, val, color, maxAbs = 2.6) {
+    const clamped = Math.max(-1, Math.min(1, val / maxAbs));
+    const pct = Math.abs(clamped) * 50;
+    const left = clamped >= 0 ? 50 : 50 - pct;
+    return `
+      <div class="vec-row">
+        <span class="vec-dim-lbl">${label}</span>
+        <div class="signed-bar-track">
+          <div class="signed-bar-zero"></div>
+          <div class="signed-bar-fill" style="left:${left.toFixed(1)}%;width:${Math.max(1.5, pct).toFixed(1)}%;background:${color};"></div>
+        </div>
+        <span class="vec-val" style="color:${val >= 0 ? color : '#fda4af'}">${signedFmt(val, 2)}</span>
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // 4. DOM RENDERERS
+  // =========================================================================
+  function renderHeaderAndScrubber() {
+    document.getElementById("presetBtn0").classList.toggle("active", state.presetIdx === 0);
+    document.getElementById("presetBtn1").classList.toggle("active", state.presetIdx === 1);
+
+    for (let s = 1; s <= 5; s++) {
+      document.getElementById("stageTab" + s).classList.toggle("active", state.stage === s);
+      document.getElementById("stagePanel" + s).classList.toggle("active", state.stage === s);
+    }
+
+    const playBtn = document.getElementById("btnPlay");
+    playBtn.innerHTML = state.playing ? "&#10074;&#10074; Pause" : "&#9654; Play";
+    playBtn.classList.toggle("playing", state.playing);
+
+    const basePct = ((state.stage - 1) / 5) * 100;
+    const subPct = state.playing ? (state.playTimer / state.playStageDuration) * 20 : 20;
+    document.getElementById("playProgressFill").style.width = Math.min(100, basePct + subPct) + "%";
+
+    for (let h = 0; h < 3; h++) {
+      document.getElementById("gHead" + h).classList.toggle("active", state.activeHead === h);
+    }
+
+    const crumbs = document.querySelectorAll("#pipelineCrumbs .crumb");
+    crumbs.forEach(el => {
+      el.classList.toggle("active", Number(el.dataset.crumb) === state.stage);
+    });
+  }
+
+  function renderTokenStrip() {
+    const { preset, heads } = state.cache;
+    const headIdx = (state.stage === 5 && state.mhMode !== "all") ? Number(state.mhMode) : state.activeHead;
+    const H = heads[headIdx];
+    const i = state.queryIdx;
+    const rowW = H.weights[i];
+
+    // Summary line
+    let topJ = 0;
+    let topW = -1;
+    for (let j = 0; j < 6; j++) {
+      if (rowW[j] > topW) { topW = rowW[j]; topJ = j; }
+    }
+    const peekAlert = !state.useMask && topJ > i;
+    document.getElementById("querySummaryText").innerHTML =
+      `Q[${i}] = &ldquo;${preset.tokens[i]}&rdquo; &middot; top target: ` +
+      `<span style="color:${peekAlert ? 'var(--rose)' : 'var(--emerald)'}">&ldquo;${preset.tokens[topJ]}&rdquo; (${fmt(topW)})</span>` +
+      (peekAlert ? ` <span style="color:var(--rose)">&#9888; FUTURE PEEK</span>` : "");
+
+    const container = document.getElementById("tokenStrip");
+    let html = "";
+    for (let t = 0; t < 6; t++) {
+      const isQ = t === i;
+      const isFuture = t > i;
+      const isMasked = isFuture && state.useMask;
+      const w = rowW[t];
+      const isPeeking = isFuture && !state.useMask && w >= 0.08;
+
+      let badge = "";
+      if (isQ) {
+        badge = `<span class="tok-badge query">QUERY i</span>`;
+      } else if (isMasked) {
+        badge = `<span class="tok-badge masked">MASKED</span>`;
+      } else if (isPeeking) {
+        badge = `<span class="tok-badge peek">&#9888; PEEK</span>`;
+      } else {
+        badge = `<span class="tok-badge attend">KEY j</span>`;
+      }
+
+      const cls = [
+        "tok-card",
+        isQ ? "is-query" : "",
+        isMasked ? "is-masked" : "",
+        isPeeking ? "is-peeking" : ""
+      ].join(" ");
+
+      html += `
+        <button class="${cls}" data-tok="${t}">
+          <div class="tok-top">
+            <span class="tok-idx">t=${t}</span>
+            <span class="tok-role">${preset.roles[t]}</span>
+          </div>
+          <div class="tok-word">&ldquo;${preset.tokens[t]}&rdquo;</div>
+          <div class="tok-footer">
+            ${badge}
+            <span style="color:${isPeeking ? '#fda4af' : (w > 0.25 ? 'var(--emerald)' : 'var(--text-muted)')}">&alpha;=${fmt(w)}</span>
+          </div>
+          <div class="tok-weight-bar" style="width:${(w * 100).toFixed(1)}%"></div>
+        </button>
+      `;
+    }
+    container.innerHTML = html;
+    container.querySelectorAll(".tok-card").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectQueryToken(Number(btn.dataset.tok));
+      });
+    });
+  }
+
+  function renderStage1() {
+    const { preset, heads } = state.cache;
+    const hd = HEAD_DEFS[state.activeHead];
+    const H = heads[state.activeHead];
+    const i = state.queryIdx;
+
+    document.getElementById("s1HeadBadge").innerHTML =
+      `<span class="swatch" style="background:${hd.color}"></span> ${hd.name}`;
+    document.getElementById("s1QTitle").textContent = `Q[${i}] ("${preset.tokens[i]}")`;
+    document.getElementById("s1KTitle").textContent = `K[${i}] ("${preset.tokens[i]}")`;
+    document.getElementById("s1VTitle").textContent = `V[${i}] ("${preset.tokens[i]}")`;
+
+    document.getElementById("s1QBars").innerHTML = H.Q[i]
+      .map((v, d) => makeSignedBarRow(`q${d} · ${hd.dimLabels[d]}`, v, "#38bdf8", 2.8))
+      .join("");
+    document.getElementById("s1KBars").innerHTML = H.K[i]
+      .map((v, d) => makeSignedBarRow(`k${d} · ${hd.dimLabels[d]}`, v, "#fbbf24", 2.8))
+      .join("");
+    document.getElementById("s1VBars").innerHTML = H.V[i]
+      .map((v, d) => makeSignedBarRow(`v${d} · ${hd.vLabels[d]}`, v, "#34d399", 2.2))
+      .join("");
+
+    // Best key alignment insight
+    let bestJ = 0;
+    let bestScore = -Infinity;
+    for (let j = 0; j < 6; j++) {
+      if (state.useMask && j > i) continue;
+      if (H.scaledScores[i][j] > bestScore) {
+        bestScore = H.scaledScores[i][j];
+        bestJ = j;
+      }
+    }
+    document.getElementById("s1InsightBox").innerHTML =
+      `<strong style="color:var(--cyan)">Alignment preview:</strong> ` +
+      `<span class="mono">Q[${i}]</span> (<span class="mono">&ldquo;${preset.tokens[i]}&rdquo;</span>) aligns most strongly with ` +
+      `<span class="mono" style="color:var(--amber)">K[${bestJ}]</span> (<span class="mono">&ldquo;${preset.tokens[bestJ]}&rdquo;</span>) &mdash; ` +
+      `dot product <span class="mono" style="color:var(--emerald)">${fmt(H.rawDots[i][bestJ])}</span> ` +
+      `(scaled: <span class="mono">${fmt(bestScore)}</span>, weight <span class="mono" style="color:var(--emerald)">&alpha;=${fmt(H.weights[i][bestJ])}</span>).`;
+
+    // All 6 tokens mini sparkbars
+    const miniWrap = document.getElementById("s1AllTokensMini");
+    let mHtml = "";
+    for (let t = 0; t < 6; t++) {
+      const active = t === i;
+      const makeSpark = (vec, col) => vec.map(v => {
+        const h = Math.max(2, Math.min(18, Math.abs(v) * 6.5));
+        return `<span style="display:inline-block;width:4px;height:${h.toFixed(1)}px;background:${col};opacity:${v >= 0 ? 0.95 : 0.45};border-radius:2px;"></span>`;
+      }).join("");
+      mHtml += `
+        <button data-s1tok="${t}" style="appearance:none;cursor:pointer;text-align:center;padding:6px 4px;border-radius:8px;border:1px solid ${active ? 'var(--cyan)' : 'var(--border)'};background:${active ? 'rgba(56,189,248,0.14)' : 'rgba(15,23,42,0.65)'};color:var(--text);">
+          <div class="mono" style="font-size:11px;font-weight:700;margin-bottom:5px;">${preset.tokens[t]}</div>
+          <div style="display:flex;align-items:flex-end;justify-content:center;gap:6px;height:20px;">
+            <div style="display:flex;align-items:flex-end;gap:1.5px;" title="Q">${makeSpark(H.Q[t], "#38bdf8")}</div>
+            <div style="display:flex;align-items:flex-end;gap:1.5px;" title="K">${makeSpark(H.K[t], "#fbbf24")}</div>
+            <div style="display:flex;align-items:flex-end;gap:1.5px;" title="V">${makeSpark(H.V[t], "#34d399")}</div>
+          </div>
+        </button>
+      `;
+    }
+    miniWrap.innerHTML = mHtml;
+    miniWrap.querySelectorAll("button").forEach(b => {
+      b.addEventListener("click", () => selectQueryToken(Number(b.dataset.s1tok)));
+    });
+  }
+
+  function renderStage2() {
+    const { preset, heads, compareScaled, compareUnscaled } = state.cache;
+    const hd = HEAD_DEFS[state.activeHead];
+    const H = heads[state.activeHead];
+    const qi = state.queryIdx;
+    const kj = state.keyIdx;
+
+    // Toggle appearance
+    const scaleBtn = document.getElementById("btnToggleScale");
+    scaleBtn.classList.toggle("safe-on", state.useScale);
+    scaleBtn.classList.toggle("amber-on", !state.useScale);
+    document.getElementById("scaleToggleLabel").innerHTML = state.useScale
+      ? "1/&radic;d&#8342; Scaling: ON (&divide; 2.0)"
+      : "1/&radic;d&#8342; Scaling: REMOVED (&divide; 1.0 &mdash; Spiky!)";
+
+    // Build 6x6 affinity matrix
+    const tbl = document.getElementById("stage2Matrix");
+    const maxAbs = state.useScale ? 3.2 : 6.4;
+    let html = `<thead><tr><th>Q \\ K</th>`;
+    for (let j = 0; j < 6; j++) {
+      html += `<th class="col-hdr ${j === kj ? 'active-col' : ''}">K${j}<br><span style="color:var(--text-dim)">${preset.tokens[j]}</span></th>`;
+    }
+    html += `</tr></thead><tbody>`;
+
+    for (let i = 0; i < 6; i++) {
+      const rowVisible = i < Math.floor(state.sweepProgress);
+      const rowLead = i === Math.floor(state.sweepProgress);
+      html += `<tr><th class="row-hdr ${i === qi ? 'active-row' : ''}" data-s2row="${i}">Q${i} ${preset.tokens[i]}</th>`;
+      for (let j = 0; j < 6; j++) {
+        const sc = H.scaledScores[i][j];
+        const isFuture = j > i;
+        const isSel = i === qi && j === kj;
+        const cls = [
+          "m-cell",
+          i === qi ? "active-row-cell" : "",
+          isSel ? "selected-cell" : "",
+          isFuture ? "future-hint" : "",
+          !rowVisible && !rowLead ? "sweep-dim" : "",
+          rowLead ? "sweep-lead" : ""
+        ].join(" ");
+        html += `<td class="${cls}" data-i="${i}" data-j="${j}" style="background:${scoreBg(sc, maxAbs)};color:#f8fafc;">${fmt(sc)}<span class="cell-sub">${isFuture ? 'fut' : '&nbsp;'}</span></td>`;
+      }
+      html += `</tr>`;
+    }
+    html += `</tbody>`;
+    tbl.innerHTML = html;
+
+    tbl.querySelectorAll("td.m-cell").forEach(td => {
+      const ci = Number(td.dataset.i);
+      const cj = Number(td.dataset.j);
+      td.addEventListener("mouseenter", () => {
+        if (state.keyIdx !== cj || state.queryIdx !== ci) {
+          state.queryIdx = ci;
+          state.keyIdx = cj;
+          renderTokenStrip();
+          renderStage2BreakdownOnly();
+          updateStage2CellSelection();
+        }
+      });
+      td.addEventListener("click", () => {
+        state.queryIdx = ci;
+        state.keyIdx = cj;
+        renderAllDOM();
+      });
+    });
+    tbl.querySelectorAll("th.row-hdr").forEach(th => {
+      th.addEventListener("click", () => selectQueryToken(Number(th.dataset.s2row)));
+    });
+
+    renderStage2BreakdownOnly();
+  }
+
+  function updateStage2CellSelection() {
+    const tbl = document.getElementById("stage2Matrix");
+    tbl.querySelectorAll("td.m-cell").forEach(td => {
+      const ci = Number(td.dataset.i);
+      const cj = Number(td.dataset.j);
+      td.classList.toggle("selected-cell", ci === state.queryIdx && cj === state.keyIdx);
+      td.classList.toggle("active-row-cell", ci === state.queryIdx);
+    });
+    tbl.querySelectorAll("th.row-hdr").forEach(th => {
+      th.classList.toggle("active-row", Number(th.dataset.s2row) === state.queryIdx);
+    });
+    tbl.querySelectorAll("th.col-hdr").forEach((th, idx) => {
+      th.classList.toggle("active-col", idx === state.keyIdx);
+    });
+  }
+
+  function renderStage2BreakdownOnly() {
+    const { preset, heads, compareScaled, compareUnscaled } = state.cache;
+    const hd = HEAD_DEFS[state.activeHead];
+    const H = heads[state.activeHead];
+    const qi = state.queryIdx;
+    const kj = state.keyIdx;
+
+    document.getElementById("s2PairLabel").innerHTML =
+      `<span style="color:var(--cyan)">Q[${qi}] &ldquo;${preset.tokens[qi]}&rdquo;</span> &middot; <span style="color:var(--amber)">K[${kj}] &ldquo;${preset.tokens[kj]}&rdquo;</span>`;
+    document.getElementById("s2PairRole").textContent =
+      kj > qi ? "Future key (j > i) — masked in Stage 3" : "Causal key (j ≤ i)";
+
+    const qv = H.Q[qi];
+    const kv = H.K[kj];
+    let termsHtml = "";
+    for (let d = 0; d < 4; d++) {
+      const prod = qv[d] * kv[d];
+      termsHtml += `
+        <div class="term-chip">
+          <div class="term-dim">d${d} · ${hd.dimLabels[d]}</div>
+          <div class="term-mul"><span style="color:var(--cyan)">${fmt(qv[d], 1)}</span> &times; <span style="color:var(--amber)">${fmt(kv[d], 1)}</span></div>
+          <div class="term-res" style="color:${prod >= 0 ? 'var(--emerald)' : 'var(--rose)'}">${signedFmt(prod, 2)}</div>
+        </div>
+      `;
+    }
+    document.getElementById("s2TermGrid").innerHTML = termsHtml;
+
+    const rawDot = H.rawDots[qi][kj];
+    const finalScore = H.scaledScores[qi][kj];
+    const divHtml = state.useScale
+      ? `&divide; &radic;4 (<span style="color:var(--cyan)">2.00</span>)`
+      : `<span class="strike">&divide; &radic;4</span> <span style="color:var(--amber)">(unscaled!)</span>`;
+    document.getElementById("s2SumLine").innerHTML = `
+      <span>dot = <strong style="color:var(--text)">${fmt(rawDot)}</strong> &nbsp; ${divHtml}</span>
+      <span>score = <strong style="color:${state.useScale ? 'var(--cyan)' : 'var(--amber)'};font-size:15px;">${fmt(finalScore)}</strong></span>
+    `;
+
+    // Softmax saturation comparison
+    document.getElementById("s2RowTokName").textContent = `"${preset.tokens[qi]}" (i=${qi})`;
+    const wScaled = compareScaled.weights[qi];
+    const wUnscaled = compareUnscaled.weights[qi];
+    const hScaled = entropyBits(wScaled);
+    const hUnscaled = entropyBits(wUnscaled);
+    const maxS = Math.max(...wScaled);
+    const maxU = Math.max(...wUnscaled);
+
+    const buildSatCol = (title, probs, ent, maxP, barCol, cls) => {
+      let rows = "";
+      for (let j = 0; j < 6; j++) {
+        const masked = state.useMask && j > qi;
+        rows += `
+          <div class="prob-row" style="opacity:${masked ? 0.35 : 1};">
+            <span style="color:${j === kj ? 'var(--amber)' : 'var(--text-dim)'}">${preset.tokens[j]}</span>
+            <div class="prob-track"><div class="prob-fill" style="width:${(probs[j] * 100).toFixed(1)}%;background:${barCol};"></div></div>
+            <span style="text-align:right;color:${probs[j] > 0.5 ? barCol : 'var(--text-dim)'}">${fmt(probs[j])}</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="sat-panel ${cls}">
+          <div class="sat-head">
+            <strong style="color:${barCol}">${title}</strong>
+            <span style="color:var(--text-muted)">H=${ent.toFixed(2)}b</span>
+          </div>
+          ${rows}
+          <div class="mono" style="font-size:10.5px;color:var(--text-muted);margin-top:6px;padding-top:5px;border-top:1px solid rgba(51,65,85,0.5);">
+            peak &alpha; = <strong style="color:${barCol}">${(maxP * 100).toFixed(1)}%</strong>
+          </div>
+        </div>
+      `;
+    };
+
+    document.getElementById("s2SatGrid").innerHTML =
+      buildSatCol("With 1/√dₖ (÷2)", wScaled, hScaled, maxS, "#38bdf8", state.useScale ? "active-mode" : "") +
+      buildSatCol("No Scaling (÷1)", wUnscaled, hUnscaled, maxU, "#fbbf24", !state.useScale ? "active-warn" : "");
+  }
+
+  function renderStage3() {
+    const { preset, heads } = state.cache;
+    const hd = HEAD_DEFS[state.activeHead];
+    const H = heads[state.activeHead];
+    const qi = state.queryIdx;
+
+    // Mask toggle styling
+    const maskBtn = document.getElementById("btnToggleMask");
+    maskBtn.classList.toggle("safe-on", state.useMask);
+    maskBtn.classList.toggle("warn-on", !state.useMask);
+    document.getElementById("maskToggleLabel").textContent = state.useMask
+      ? "Causal Mask: ON (GPT)"
+      : "Causal Mask: OFF (Peeking!)";
+
+    for (let p = 0; p < 3; p++) {
+      document.getElementById("s3Phase" + p).classList.toggle("active", state.stage3Phase === p);
+    }
+
+    const titles = [
+      "STEP 1: RAW SCALED SCORES (BEFORE MASK)",
+      state.useMask ? "STEP 2: UPPER TRIANGLE MASKED WITH -∞" : "STEP 2: NO MASK — FUTURE SCORES EXPOSED!",
+      state.useMask ? "STEP 3: CAUSAL SOFTMAX WEIGHTS α (FUTURE = 0.00)" : "STEP 3: UNMASKED SOFTMAX α (CAUSAL LEAK!)"
+    ];
+    document.getElementById("s3MatrixTitle").textContent = titles[state.stage3Phase];
+
+    // Check causal leak banner
+    const banner = document.getElementById("causalLeakBanner");
+    if (!state.useMask) {
+      // Check selected token first, fallback to cheatVerbIdx ("sat" / "gave")
+      let leakI = qi;
+      let leakJ = -1;
+      let leakW = 0;
+      for (let j = qi + 1; j < 6; j++) {
+        if (H.weights[qi][j] > leakW) { leakW = H.weights[qi][j]; leakJ = j; }
+      }
+      const verbIdx = preset.cheatVerbIdx;
+      const targetIdx = preset.cheatTargetIdx;
+      const verbLeakW = H.weights[verbIdx][targetIdx];
+
+      if (leakJ !== -1 && leakW >= 0.06) {
+        document.getElementById("causalLeakText").innerHTML =
+          `<strong>&#9888; CAUSAL LEAK DETECTED:</strong> Token <span class="mono">&ldquo;${preset.tokens[leakI]}&rdquo; (t=${leakI})</span> ` +
+          `is cheating by reading future token <span class="mono">&ldquo;${preset.tokens[leakJ]}&rdquo; (t=${leakJ})</span> ` +
+          `with attention weight <strong class="mono">&alpha; = ${fmt(leakW)}</strong>! ` +
+          (leakI !== verbIdx ? `(Also: <span class="mono">&ldquo;${preset.tokens[verbIdx]}&rdquo;</span> peeks at <span class="mono">&ldquo;${preset.tokens[targetIdx]}&rdquo;</span> with &alpha;=${fmt(verbLeakW)}.)` : `In autoregressive GPT generation, future tokens do not exist yet.`);
+      } else {
+        document.getElementById("causalLeakText").innerHTML =
+          `<strong>&#9888; CAUSAL MASK DISABLED:</strong> Earlier tokens are cheating by reading the future &mdash; ` +
+          `e.g. <span class="mono">&ldquo;${preset.tokens[verbIdx]}&rdquo; (t=${verbIdx})</span> reads future token ` +
+          `<span class="mono">&ldquo;${preset.tokens[targetIdx]}&rdquo; (t=${targetIdx})</span> with <strong class="mono">&alpha; = ${fmt(verbLeakW)}</strong>!`;
+      }
+      document.getElementById("btnInspectCheat").textContent = `Inspect "${preset.tokens[verbIdx]}" peeking →`;
+      document.getElementById("btnInspectCheat").style.display = qi === verbIdx ? "none" : "inline-flex";
+      banner.classList.add("visible");
+    } else {
+      banner.classList.remove("visible");
+    }
+
+    // Build 6x6 matrix
+    const tbl = document.getElementById("stage3Matrix");
+    const maxAbs = state.useScale ? 3.2 : 6.4;
+    let html = `<thead><tr><th>Q \\ K</th>`;
+    for (let j = 0; j < 6; j++) {
+      html += `<th class="col-hdr">K${j}<br><span style="color:var(--text-dim)">${preset.tokens[j]}</span></th>`;
+    }
+    html += `</tr></thead><tbody>`;
+
+    for (let i = 0; i < 6; i++) {
+      html += `<tr><th class="row-hdr ${i === qi ? 'active-row' : ''}" data-s3row="${i}">Q${i} ${preset.tokens[i]}</th>`;
+      for (let j = 0; j < 6; j++) {
+        const isFuture = j > i;
+        const sc = H.scaledScores[i][j];
+        const w = H.weights[i][j];
+        let text = "";
+        let sub = "";
+        let bg = "";
+        let fg = "#f8fafc";
+        const cls = ["m-cell", i === qi ? "active-row-cell" : ""];
+
+        // Veil progress per upper-triangle diagonal (j - i)
+        const diagOrder = (j - i - 1) / 4; // 0..1
+        const veilDropped = state.veilAnim >= diagOrder;
+
+        if (state.stage3Phase === 0) {
+          text = fmt(sc);
+          bg = scoreBg(sc, maxAbs);
+          if (isFuture) cls.push("future-hint");
+        } else if (state.stage3Phase === 1) {
+          if (isFuture && state.useMask && veilDropped) {
+            text = "-∞";
+            sub = "masked";
+            cls.push("masked-inf");
+          } else {
+            text = fmt(sc);
+            bg = scoreBg(sc, maxAbs);
+            if (isFuture && !state.useMask && w >= 0.14) {
+              cls.push("peeking-hot");
+              sub = "PEEK!";
+            }
+          }
+        } else {
+          if (isFuture && state.useMask) {
+            text = "0.00";
+            sub = "e^-∞";
+            cls.push("masked-zero");
+          } else {
+            text = fmt(w);
+            if (isFuture && !state.useMask && w >= 0.12) {
+              bg = probBg(w, "251, 113, 133");
+              fg = w > 0.45 ? "#0b1120" : "#ffe4e6";
+              cls.push("peeking-hot");
+              sub = "PEEK!";
+            } else {
+              bg = probBg(w, hd.rgb);
+              fg = textColorForProb(w);
+            }
+          }
+        }
+
+        html += `<td class="${cls.join(" ")}" data-i="${i}" data-j="${j}" style="${bg ? `background:${bg};color:${fg};` : ""}">${text}${sub ? `<span class="cell-sub">${sub}</span>` : ""}</td>`;
+      }
+      html += `</tr>`;
+    }
+    html += `</tbody>`;
+    tbl.innerHTML = html;
+
+    tbl.querySelectorAll("td.m-cell").forEach(td => {
+      td.addEventListener("click", () => {
+        state.queryIdx = Number(td.dataset.i);
+        state.keyIdx = Number(td.dataset.j);
+        renderAllDOM();
+      });
+    });
+    tbl.querySelectorAll("th.row-hdr").forEach(th => {
+      th.addEventListener("click", () => selectQueryToken(Number(th.dataset.s3row)));
+    });
+
+    // Row Softmax Breakdown Table
+    document.getElementById("s3RowTok").textContent = `"${preset.tokens[qi]}" (i=${qi})`;
+    const sm = H.softmaxDetails[qi];
+    const sumW = sm.probs.reduce((a, b) => a + b, 0);
+    document.getElementById("s3SumCheck").textContent = `Σα = ${sumW.toFixed(3)}`;
+
+    let smHtml = `<thead><tr><th>Key j</th><th>Score</th><th>Masked</th><th>exp(z-m)</th><th>Weight α</th></tr></thead><tbody>`;
+    for (let j = 0; j < 6; j++) {
+      const isFuture = j > qi;
+      const isMasked = isFuture && state.useMask;
+      const isPeek = isFuture && !state.useMask && sm.probs[j] >= 0.08;
+      const rowCls = isMasked ? "is-masked-row" : (isPeek ? "is-peek-row" : "");
+      const barCol = isPeek ? "var(--rose)" : hd.color;
+      smHtml += `
+        <tr class="${rowCls}">
+          <td><strong>${preset.tokens[j]}</strong> <span style="color:var(--text-muted)">(${j})</span></td>
+          <td>${fmt(H.scaledScores[qi][j])}</td>
+          <td style="color:${isMasked ? 'var(--rose)' : 'var(--text-dim)'}">${isMasked ? "-∞" : fmt(H.maskedScores[qi][j])}</td>
+          <td>${isMasked ? "0.000" : sm.exps[j].toFixed(3)}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="prob-track" style="flex:1;min-width:48px;"><div class="prob-fill" style="width:${(sm.probs[j] * 100).toFixed(1)}%;background:${barCol};"></div></div>
+              <strong style="min-width:36px;text-align:right;">${fmt(sm.probs[j])}</strong>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+    smHtml += `</tbody>`;
+    document.getElementById("stage3SoftmaxTable").innerHTML = smHtml;
+  }
+
+  function renderStage4() {
+    const { preset, heads } = state.cache;
+    const hd = HEAD_DEFS[state.activeHead];
+    const H = heads[state.activeHead];
+    const qi = state.queryIdx;
+    const rowW = H.weights[qi];
+
+    document.getElementById("s4RoutingStatus").innerHTML =
+      `<span class="swatch" style="background:${hd.color}"></span> ${hd.name} &middot; Mask: ${state.useMask ? "ON" : "OFF (PEEKING)"}`;
+    document.getElementById("s4OutTitle").textContent = `BLENDED OUTPUT out[${qi}] ("${preset.tokens[qi]}") ∈ ℝ⁴`;
+
+    // Build weighted contributions list
+    const entries = [];
+    for (let j = 0; j < 6; j++) {
+      if (rowW[j] >= 0.01) entries.push({ j, w: rowW[j] });
+    }
+    entries.sort((a, b) => b.w - a.w);
+    document.getElementById("s4ActiveCount").textContent = `${entries.length} active sources`;
+
+    let cHtml = "";
+    entries.forEach((e, idx) => {
+      const isPeek = !state.useMask && e.j > qi;
+      const cls = isPeek ? "contrib-row peek-contrib" : (idx === 0 ? "contrib-row top-contrib" : "contrib-row");
+      const vj = H.V[e.j];
+      const cells = vj.map((val, d) => {
+        const wv = val * e.w;
+        return `
+          <div class="mini-dim-cell">
+            <div class="mini-dim-val" style="color:${isPeek ? '#fda4af' : (wv >= 0 ? 'var(--emerald)' : '#fda4af')}">${signedFmt(wv, 2)}</div>
+            <div class="mini-dim-sub">${hd.vLabels[d]}</div>
+          </div>
+        `;
+      }).join("");
+      cHtml += `
+        <div class="${cls}">
+          <div>
+            <div style="font-weight:700;color:${isPeek ? '#fda4af' : 'var(--text)'}">
+              ${fmt(e.w)} &times; V[${e.j}]
+            </div>
+            <div style="font-size:10.5px;color:${isPeek ? 'var(--rose)' : 'var(--text-muted)'}">
+              &ldquo;${preset.tokens[e.j]}&rdquo; ${isPeek ? "⚠ PEEK" : ""}
+            </div>
+          </div>
+          <div class="mini-4vec">${cells}</div>
+        </div>
+      `;
+    });
+    document.getElementById("s4ContribList").innerHTML = cHtml;
+
+    // Output blended bars
+    const outVec = H.out[qi];
+    document.getElementById("s4OutputBars").innerHTML = outVec
+      .map((v, d) => makeSignedBarRow(`out${d} · ${hd.vLabels[d]}`, v, "#34d399", 2.2))
+      .join("");
+
+    // Narrative
+    const top1 = entries[0];
+    const top2 = entries[1];
+    let narr = `<strong style="color:var(--emerald)">What just happened:</strong> Query <span class="mono">&ldquo;${preset.tokens[qi]}&rdquo;</span> pulled `;
+    if (top1) {
+      narr += `<strong class="mono">${(top1.w * 100).toFixed(0)}%</strong> of its new representation from <span class="mono">&ldquo;${preset.tokens[top1.j]}&rdquo;</span>`;
+    }
+    if (top2 && top2.w >= 0.08) {
+      narr += ` and <strong class="mono">${(top2.w * 100).toFixed(0)}%</strong> from <span class="mono">&ldquo;${preset.tokens[top2.j]}&rdquo;</span>`;
+    }
+    narr += `. The resulting 4D vector <span class="mono">out[${qi}]</span> now carries their blended semantic features forward into the next layer.`;
+    document.getElementById("s4BlendNarrative").innerHTML = narr;
+  }
+
+  function renderStage5() {
+    const { preset, heads, concat, woOut } = state.cache;
+    const qi = state.queryIdx;
+
+    ["0", "1", "2", "all"].forEach(m => {
+      const id = m === "all" ? "mhBtnAll" : "mhBtn" + m;
+      document.getElementById(id).classList.toggle("active", state.mhMode === m);
+    });
+
+    const isAll = state.mhMode === "all";
+    document.getElementById("mhSingleView").style.display = isAll ? "none" : "block";
+    document.getElementById("mhParallelView").style.display = isAll ? "block" : "none";
+
+    if (!isAll) {
+      const hIdx = Number(state.mhMode);
+      const hd = HEAD_DEFS[hIdx];
+      const H = heads[hIdx];
+
+      document.getElementById("mhSingleTitle").innerHTML =
+        `<span style="color:${hd.color}">${hd.name}</span>`;
+      document.getElementById("mhSinglePattern").textContent = state.useMask ? "Causal Attention α" : "Unmasked α";
+      document.getElementById("mhSingleLegend").innerHTML =
+        `<span class="swatch" style="background:${hd.color}"></span> Query "${preset.tokens[qi]}" bright arcs · all other tokens faint`;
+
+      // Single head 6x6 heatmap
+      const tbl = document.getElementById("mhSingleMatrix");
+      let html = `<thead><tr><th>Q \\ K</th>`;
+      for (let j = 0; j < 6; j++) html += `<th>${preset.tokens[j]}</th>`;
+      html += `</tr></thead><tbody>`;
+      for (let i = 0; i < 6; i++) {
+        html += `<tr><th class="row-hdr ${i === qi ? 'active-row' : ''}" data-mhrow="${i}">${preset.tokens[i]}</th>`;
+        for (let j = 0; j < 6; j++) {
+          const masked = state.useMask && j > i;
+          const w = H.weights[i][j];
+          const cls = ["m-cell", i === qi ? "active-row-cell" : "", masked ? "masked-zero" : ""].join(" ");
+          const style = masked ? "" : `background:${probBg(w, hd.rgb)};color:${textColorForProb(w)};`;
+          html += `<td class="${cls}" data-mhrow="${i}" style="${style}">${fmt(w)}</td>`;
+        }
+        html += `</tr>`;
+      }
+      html += `</tbody>`;
+      tbl.innerHTML = html;
+      tbl.querySelectorAll("[data-mhrow]").forEach(el => {
+        el.addEventListener("click", () => selectQueryToken(Number(el.dataset.mhrow)));
+      });
+
+      // Explanation
+      const rowW = H.weights[qi];
+      const pairs = rowW.map((w, j) => ({ j, w })).filter(x => x.w >= 0.08).sort((a, b) => b.w - a.w);
+      const topStr = pairs.slice(0, 3).map(p => `<span class="mono" style="color:${hd.color}">"${preset.tokens[p.j]}" (${fmt(p.w)})</span>`).join(", ");
+      document.getElementById("mhSingleExplain").innerHTML =
+        `<strong style="color:${hd.color}">${hd.name}:</strong> ${preset.headNotes[hIdx]}<br>` +
+        `For query <span class="mono">&ldquo;${preset.tokens[qi]}&rdquo;</span>, top attended keys are: ${topStr}.`;
+    } else {
+      // All 3 Parallel Cards
+      for (let h = 0; h < 3; h++) {
+        const hd = HEAD_DEFS[h];
+        const H = heads[h];
+        document.getElementById("mhNote" + h).textContent = preset.headNotes[h];
+
+        // Mini heatmap
+        const mTbl = document.getElementById("miniHm" + h);
+        let html = `<thead><tr><th></th>`;
+        for (let j = 0; j < 6; j++) html += `<th>${preset.tokens[j].slice(0, 3)}</th>`;
+        html += `</tr></thead><tbody>`;
+        for (let i = 0; i < 6; i++) {
+          html += `<tr class="${i === qi ? 'sel-row' : ''}"><th class="rh" style="color:${i === qi ? hd.color : 'var(--text-muted)'}" data-mhr="${i}">${preset.tokens[i].slice(0, 4)}</th>`;
+          for (let j = 0; j < 6; j++) {
+            const masked = state.useMask && j > i;
+            const w = H.weights[i][j];
+            const style = masked
+              ? `background:rgba(15,23,42,0.7);color:rgba(251,113,133,0.38);`
+              : `background:${probBg(w, hd.rgb)};color:${textColorForProb(w)};`;
+            html += `<td data-mhr="${i}" style="${style}">${masked ? "·" : Math.round(w * 100)}</td>`;
+          }
+          html += `</tr>`;
+        }
+        html += `</tbody>`;
+        mTbl.innerHTML = html;
+        mTbl.querySelectorAll("[data-mhr]").forEach(el => {
+          el.addEventListener("click", () => selectQueryToken(Number(el.dataset.mhr)));
+        });
+
+        // 4-dim head output vector
+        document.getElementById("mhVecLbl" + h).textContent = `h${h + 1}[${qi}] ("${preset.tokens[qi]}") ∈ ℝ⁴`;
+        document.getElementById("mhVec" + h).innerHTML = H.out[qi].map((v, d) => `
+          <div class="mini-dim-cell" style="border-color:rgba(${hd.rgb}, 0.35);">
+            <div class="mini-dim-val" style="color:${hd.color}">${signedFmt(v, 2)}</div>
+            <div class="mini-dim-sub">d${d}</div>
+          </div>
+        `).join("");
+      }
+
+      // Concat + W_O 12-dim bars
+      document.getElementById("concatTokTitle").textContent = `Query i=${qi} ("${preset.tokens[qi]}")`;
+      const cVec = concat[qi];
+      const oVec = woOut[qi];
+
+      const build12Bars = (vec, colorFn, maxAbs = 2.0) => vec.map((v, d) => {
+        const col = colorFn(d);
+        const norm = Math.max(-1, Math.min(1, v / maxAbs));
+        const hPct = Math.abs(norm) * 50;
+        const topPct = norm >= 0 ? 50 - hPct : 50;
+        return `
+          <div class="dim12-bar-col">
+            <div class="dim12-well">
+              <div class="dim12-zero"></div>
+              <div class="dim12-fill" style="top:${topPct.toFixed(1)}%;height:${Math.max(3, hPct).toFixed(1)}%;background:${col};opacity:${v >= 0 ? 0.95 : 0.6};"></div>
+            </div>
+            <span style="color:${col}">${v.toFixed(1)}</span>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("concatBars12").innerHTML = build12Bars(
+        cVec,
+        d => (d < 4 ? "#38bdf8" : (d < 8 ? "#fbbf24" : "#34d399")),
+        2.0
+      );
+      document.getElementById("woBars12").innerHTML = build12Bars(
+        oVec,
+        () => "#a78bfa",
+        1.8
+      );
+    }
+  }
+
+  function renderAllDOM() {
+    recompute();
+    renderHeaderAndScrubber();
+    renderTokenStrip();
+    if (state.stage === 1) renderStage1();
+    else if (state.stage === 2) renderStage2();
+    else if (state.stage === 3) renderStage3();
+    else if (state.stage === 4) renderStage4();
+    else if (state.stage === 5) renderStage5();
+  }
+
+  // =========================================================================
+  // 5. 60FPS CANVAS RENDERING ENGINE (HiDPI-aware)
+  // =========================================================================
+  function prepCanvas(canvas) {
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(rect.width * dpr);
+    const h = Math.round(rect.height * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    return { ctx, W: rect.width, H: rect.height };
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function cubicPoint(p0, p1, p2, p3, t) {
+    const u = 1 - t;
+    const tt = t * t;
+    const uu = u * u;
+    const uuu = uu * u;
+    const ttt = tt * t;
+    return {
+      x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+      y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
+    };
+  }
+
+  // --- Stage 1 Canvas: x_i -> W_Q, W_K, W_V -> Q_i, K_i, V_i ---
+  function drawStage1Canvas(time) {
+    const env = prepCanvas(document.getElementById("canvasStage1"));
+    if (!env) return;
+    const { ctx, W, H } = env;
+    const { preset, X, heads } = state.cache;
+    const head = heads[state.activeHead];
+    const qi = state.queryIdx;
+    const xVec = X[qi];
+
+    // Layout columns
+    const xCol = Math.max(44, W * 0.12);
+    const wCol = W * 0.48;
+    const outCol = W * 0.82;
+
+    // Input embedding box (12 dims)
+    const inW = 54;
+    const inH = Math.min(250, H - 80);
+    const inY = (H - inH) * 0.46;
+    drawRoundRect(ctx, xCol - inW / 2, inY, inW, inH, 10);
+    ctx.fillStyle = "rgba(30, 41, 59, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Draw 12 dim cells inside x_i
+    const cellH = (inH - 22) / 12;
+    for (let d = 0; d < 12; d++) {
+      const val = xVec[d];
+      const cy = inY + 11 + d * cellH;
+      const barW = Math.min(inW - 14, Math.abs(val) * 26 + 4);
+      ctx.fillStyle = d < 4 ? "rgba(56,189,248,0.85)" : (d < 8 ? "rgba(251,191,36,0.85)" : "rgba(52,211,153,0.85)");
+      ctx.globalAlpha = 0.25 + Math.min(0.75, Math.abs(val) * 0.75);
+      ctx.fillRect(xCol - barW / 2, cy + 2, barW, cellH - 4);
+    }
+    ctx.globalAlpha = 1;
+
+    // Label for x_i
+    ctx.font = "700 12px ui-monospace, monospace";
+    ctx.fillStyle = "#f1f5f9";
+    ctx.textAlign = "center";
+    ctx.fillText(`x[${qi}] "${preset.tokens[qi]}"`, xCol, inY - 12);
+    ctx.font = "500 10px ui-monospace, monospace";
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("12-dim embed", xCol, inY + inH + 16);
+
+    // Three projection gates: W_Q, W_K, W_V
+    const branches = [
+      { label: "W_Q", outLbl: "Q", sub: "what I seek", vec: head.Q[qi], col: "#38bdf8", rgb: "56, 189, 248", y: H * 0.21 },
+      { label: "W_K", outLbl: "K", sub: "what I advertise", vec: head.K[qi], col: "#fbbf24", rgb: "251, 191, 36", y: H * 0.48 },
+      { label: "W_V", outLbl: "V", sub: "what I share", vec: head.V[qi], col: "#34d399", rgb: "52, 211, 153", y: H * 0.75 }
+    ];
+
+    const gateW = 86;
+    const gateH = 54;
+    const outW = 124;
+    const outH = 56;
+
+    branches.forEach((b, bIdx) => {
+      // Curved beam from x_i to Gate
+      const p0 = { x: xCol + inW / 2 + 2, y: inY + inH * (0.22 + bIdx * 0.28) };
+      const p3 = { x: wCol - gateW / 2 - 2, y: b.y };
+      const p1 = { x: (p0.x + p3.x) * 0.52, y: p0.y };
+      const p2 = { x: (p0.x + p3.x) * 0.48, y: p3.y };
+
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      ctx.strokeStyle = `rgba(${b.rgb}, 0.28)`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Animated signal particles along x -> W
+      for (let k = 0; k < 4; k++) {
+        const u = (time * 0.42 + k * 0.25 + bIdx * 0.11) % 1;
+        const pt = cubicPoint(p0, p1, p2, p3, u);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 3.2, 0, PI * 2);
+        ctx.fillStyle = b.col;
+        ctx.shadowColor = b.col;
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Beam from Gate to Output vector
+      const q0 = { x: wCol + gateW / 2 + 2, y: b.y };
+      const q3 = { x: outCol - outW / 2 - 2, y: b.y };
+      ctx.beginPath();
+      ctx.moveTo(q0.x, q0.y);
+      ctx.lineTo(q3.x, q3.y);
+      ctx.strokeStyle = `rgba(${b.rgb}, 0.42)`;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      for (let k = 0; k < 3; k++) {
+        const u = (time * 0.58 + k * 0.33 + bIdx * 0.17) % 1;
+        const px = q0.x + (q3.x - q0.x) * u;
+        ctx.beginPath();
+        ctx.arc(px, b.y, 3.5, 0, PI * 2);
+        ctx.fillStyle = b.col;
+        ctx.shadowColor = b.col;
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Matrix Gate Box (with subtle animated grid cells inside)
+      drawRoundRect(ctx, wCol - gateW / 2, b.y - gateH / 2, gateW, gateH, 10);
+      ctx.fillStyle = "rgba(22, 32, 51, 0.96)";
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${b.rgb}, 0.65)`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Tiny animated weight matrix dots inside gate
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 5; c++) {
+          const pulse = 0.2 + 0.5 * (0.5 + 0.5 * SIN(time * 3 + r * 1.4 + c * 0.9 + bIdx));
+          ctx.fillStyle = `rgba(${b.rgb}, ${(pulse * 0.35).toFixed(2)})`;
+          ctx.fillRect(wCol - gateW / 2 + 10 + c * 14, b.y - gateH / 2 + 8 + r * 13, 9, 8);
+        }
+      }
+
+      ctx.font = "700 13px ui-monospace, monospace";
+      ctx.fillStyle = b.col;
+      ctx.textAlign = "center";
+      ctx.fillText(b.label, wCol, b.y + 4);
+      ctx.font = "500 9.5px ui-monospace, monospace";
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText("12 × 4", wCol, b.y + 18);
+
+      // Output 4D Vector Box
+      drawRoundRect(ctx, outCol - outW / 2, b.y - outH / 2, outW, outH, 10);
+      ctx.fillStyle = `rgba(${b.rgb}, 0.11)`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${b.rgb}, 0.72)`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.font = "700 11.5px ui-monospace, monospace";
+      ctx.fillStyle = b.col;
+      ctx.textAlign = "left";
+      ctx.fillText(`${b.outLbl}[${qi}]`, outCol - outW / 2 + 9, b.y - 11);
+      ctx.font = "500 9.5px ui-sans-serif, sans-serif";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.textAlign = "right";
+      ctx.fillText(b.sub, outCol + outW / 2 - 9, b.y - 11);
+
+      // 4 mini numeric cells
+      const slotW = (outW - 18) / 4;
+      for (let d = 0; d < 4; d++) {
+        const sx = outCol - outW / 2 + 9 + d * slotW;
+        const val = b.vec[d];
+        drawRoundRect(ctx, sx + 1, b.y - 2, slotW - 3, 22, 4);
+        ctx.fillStyle = "rgba(11, 17, 32, 0.85)";
+        ctx.fill();
+        ctx.font = "600 9.5px ui-monospace, monospace";
+        ctx.fillStyle = val >= 0 ? b.col : "#fda4af";
+        ctx.textAlign = "center";
+        ctx.fillText(val.toFixed(1), sx + slotW / 2 - 0.5, b.y + 12.5);
+      }
+    });
+  }
+
+  // --- Stage 3 Mini Peeking / Causal Arc Strip ---
+  function drawStage3PeekCanvas(time) {
+    const env = prepCanvas(document.getElementById("canvasStage3Peek"));
+    if (!env) return;
+    const { ctx, W, H } = env;
+    const { preset, heads } = state.cache;
+    const Hdata = heads[state.activeHead];
+    const qi = state.queryIdx;
+    const rowW = Hdata.weights[qi];
+
+    const padX = 46;
+    const span = W - padX * 2;
+    const baseY = H - 34;
+    const xs = Array.from({ length: 6 }, (_, t) => padX + (span * t) / 5);
+
+    // Draw arcs from keys j -> query qi
+    for (let j = 0; j < 6; j++) {
+      const w = rowW[j];
+      const isFuture = j > qi;
+      if (isFuture && state.useMask) continue;
+      if (w < 0.03) continue;
+
+      const x0 = xs[j];
+      const x1 = xs[qi];
+      const dist = Math.abs(x1 - x0);
+      const archH = j === qi ? 26 : Math.min(H - 44, 24 + dist * 0.28);
+
+      ctx.save();
+      ctx.beginPath();
+      if (j === qi) {
+        ctx.arc(x0, baseY - 12, 13, 0.2 * PI, 0.8 * PI, true);
+      } else {
+        ctx.moveTo(x0, baseY - 10);
+        ctx.bezierCurveTo(x0, baseY - archH, x1, baseY - archH, x1, baseY - 10);
+      }
+
+      if (isFuture) {
+        ctx.setLineDash([6, 4]);
+        ctx.lineDashOffset = -time * 32;
+        ctx.strokeStyle = `rgba(251, 113, 133, ${(0.45 + w * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 1.8 + w * 4.5;
+      } else {
+        ctx.strokeStyle = `rgba(52, 211, 153, ${(0.25 + w * 0.72).toFixed(2)})`;
+        ctx.lineWidth = 1.2 + w * 4.5;
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Animated particle on non-self arcs
+      if (j !== qi && w >= 0.08) {
+        const p0 = { x: x0, y: baseY - 10 };
+        const p1 = { x: x0, y: baseY - archH };
+        const p2 = { x: x1, y: baseY - archH };
+        const p3 = { x: x1, y: baseY - 10 };
+        const u = (time * (0.45 + w * 0.8) + j * 0.19) % 1;
+        const pt = cubicPoint(p0, p1, p2, p3, u);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, isFuture ? 3.8 : 3.0, 0, PI * 2);
+        ctx.fillStyle = isFuture ? "#fb7185" : "#34d399";
+        ctx.shadowColor = isFuture ? "#fb7185" : "#34d399";
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Draw 6 token dots
+    for (let t = 0; t < 6; t++) {
+      const x = xs[t];
+      const isQ = t === qi;
+      const isFuture = t > qi;
+      const isPeek = isFuture && !state.useMask && rowW[t] >= 0.08;
+
+      ctx.beginPath();
+      ctx.arc(x, baseY, isQ ? 7 : 5, 0, PI * 2);
+      ctx.fillStyle = isQ ? "#38bdf8" : (isPeek ? "#fb7185" : (isFuture && state.useMask ? "#334155" : "#34d399"));
+      ctx.fill();
+      if (isQ || isPeek) {
+        ctx.strokeStyle = isQ ? "rgba(56,189,248,0.5)" : "rgba(251,113,133,0.65)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      ctx.font = `${isQ ? "700" : "600"} 11px ui-monospace, monospace`;
+      ctx.fillStyle = isQ ? "#38bdf8" : (isPeek ? "#fda4af" : (isFuture && state.useMask ? "#64748b" : "#cbd5e1"));
+      ctx.textAlign = "center";
+      ctx.fillText(preset.tokens[t], x, baseY + 19);
+    }
+  }
+
+  // --- Stage 4 Full-Width 60fps Value Routing Canvas ---
+  function drawStage4Canvas(time) {
+    const env = prepCanvas(document.getElementById("canvasStage4"));
+    if (!env) return;
+    const { ctx, W, H } = env;
+    const { preset, heads } = state.cache;
+    const hd = HEAD_DEFS[state.activeHead];
+    const Hdata = heads[state.activeHead];
+    const qi = state.queryIdx;
+    const rowW = Hdata.weights[qi];
+
+    const padX = Math.max(58, W * 0.085);
+    const span = W - padX * 2;
+    const topY = 58;
+    const botY = H - 64;
+    const xs = Array.from({ length: 6 }, (_, t) => padX + (span * t) / 5);
+    const hubX = xs[qi];
+
+    // Subtle horizontal guide lines
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(24, topY);
+    ctx.lineTo(W - 24, topY);
+    ctx.moveTo(24, botY);
+    ctx.lineTo(W - 24, botY);
+    ctx.stroke();
+
+    // Subtle lane titles
+    ctx.font = "600 10px ui-monospace, monospace";
+    ctx.fillStyle = "#64748b";
+    ctx.textAlign = "left";
+    ctx.fillText("VALUE SOURCES (K_j, V_j)", 16, 20);
+    ctx.fillText("QUERY OUTPUT HUB (out_i = Σ α_{i,j} · V_j)", 16, H - 12);
+
+    // Draw Bezier arcs & flowing particles from every token j -> hub (hubX, botY)
+    for (let j = 0; j < 6; j++) {
+      const w = rowW[j];
+      const isFuture = j > qi;
+      const isMasked = isFuture && state.useMask;
+      const isPeek = isFuture && !state.useMask && w >= 0.05;
+
+      const p0 = { x: xs[j], y: topY + 22 };
+      const p3 = { x: hubX, y: botY - 26 };
+      const midY = (p0.y + p3.y) * 0.5;
+      const p1 = { x: p0.x, y: midY + 26 };
+      const p2 = { x: p3.x, y: midY - 26 };
+
+      if (isMasked) {
+        // Draw faint rose blocked line
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.16)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Small red X near midpoint
+        const mp = cubicPoint(p0, p1, p2, p3, 0.34);
+        ctx.strokeStyle = "rgba(251, 113, 133, 0.45)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(mp.x - 4, mp.y - 4);
+        ctx.lineTo(mp.x + 4, mp.y + 4);
+        ctx.moveTo(mp.x + 4, mp.y - 4);
+        ctx.lineTo(mp.x - 4, mp.y + 4);
+        ctx.stroke();
+        continue;
+      }
+
+      if (w < 0.008) continue;
+
+      const rgb = isPeek ? "251, 113, 133" : hd.rgb;
+      const hex = isPeek ? "#fb7185" : hd.color;
+      const lineW = 1.2 + Math.pow(w, 0.85) * 9.5;
+
+      // Outer glow
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      if (isPeek) {
+        ctx.setLineDash([8, 5]);
+        ctx.lineDashOffset = -time * 40;
+      }
+      ctx.strokeStyle = `rgba(${rgb}, ${(0.12 + w * 0.42).toFixed(3)})`;
+      ctx.lineWidth = lineW + 6;
+      ctx.stroke();
+
+      // Core arc
+      ctx.strokeStyle = `rgba(${rgb}, ${(0.28 + w * 0.72).toFixed(3)})`;
+      ctx.lineWidth = lineW;
+      ctx.stroke();
+      ctx.restore();
+
+      // Flowing glowing particles proportional to weight
+      const count = Math.max(1, Math.min(7, Math.round(1 + w * 7)));
+      const speed = 0.25 + w * 0.82;
+      for (let k = 0; k < count; k++) {
+        const u = (time * speed + k / count + j * 0.13) % 1;
+        const pt = cubicPoint(p0, p1, p2, p3, u);
+        const rad = 2.4 + w * 3.8;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, rad, 0, PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = hex;
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, rad * 0.75, 0, PI * 2);
+        ctx.fillStyle = hex;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Weight pill label along arc
+      if (w >= 0.04) {
+        const lp = cubicPoint(p0, p1, p2, p3, 0.36);
+        const txt = isPeek ? `⚠ ${fmt(w)}` : fmt(w);
+        const pw = isPeek ? 52 : 38;
+        drawRoundRect(ctx, lp.x - pw / 2, lp.y - 10, pw, 19, 9);
+        ctx.fillStyle = "rgba(11, 17, 32, 0.92)";
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${rgb}, 0.72)`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.font = "700 10.5px ui-monospace, monospace";
+        ctx.fillStyle = isPeek ? "#fda4af" : hex;
+        ctx.textAlign = "center";
+        ctx.fillText(txt, lp.x, lp.y + 3);
+      }
+    }
+
+    // Draw top 6 source token nodes
+    for (let j = 0; j < 6; j++) {
+      const x = xs[j];
+      const w = rowW[j];
+      const isFuture = j > qi;
+      const isMasked = isFuture && state.useMask;
+      const isPeek = isFuture && !state.useMask && w >= 0.05;
+      const nw = Math.min(92, span / 5 - 10);
+
+      drawRoundRect(ctx, x - nw / 2, topY - 22, nw, 44, 10);
+      ctx.fillStyle = isMasked ? "rgba(15, 23, 42, 0.72)" : (isPeek ? "rgba(251, 113, 133, 0.18)" : "rgba(30, 41, 59, 0.94)");
+      ctx.fill();
+      ctx.strokeStyle = isMasked
+        ? "rgba(251, 113, 133, 0.28)"
+        : (isPeek ? "#fb7185" : (w > 0.2 ? hd.color : "rgba(71, 85, 105, 0.75)"));
+      ctx.lineWidth = w > 0.2 || isPeek ? 2 : 1.2;
+      ctx.stroke();
+
+      ctx.font = "700 13px ui-sans-serif, sans-serif";
+      ctx.fillStyle = isMasked ? "#64748b" : "#f1f5f9";
+      ctx.textAlign = "center";
+      ctx.fillText(preset.tokens[j], x, topY - 2);
+
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.fillStyle = isMasked ? "rgba(251,113,133,0.6)" : (isPeek ? "#fda4af" : "#94a3b8");
+      ctx.fillText(isMasked ? "MASKED" : `V[${j}] · t=${j}`, x, topY + 13);
+    }
+
+    // Draw bottom focal Query Hub
+    const pulse = 0.5 + 0.5 * SIN(time * 4.2);
+    const hubW = 148;
+    const hubH = 50;
+    ctx.save();
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 14 + pulse * 12;
+    drawRoundRect(ctx, hubX - hubW / 2, botY - hubH / 2, hubW, hubH, 12);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.96)";
+    ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = "700 14px ui-sans-serif, sans-serif";
+    ctx.fillStyle = "#f8fafc";
+    ctx.textAlign = "center";
+    ctx.fillText(`out[${qi}] "${preset.tokens[qi]}"`, hubX, botY - 2);
+
+    ctx.font = "600 10.5px ui-monospace, monospace";
+    ctx.fillStyle = "#34d399";
+    ctx.fillText(`Σ α·V  (d_v = 4)`, hubX, botY + 15);
+  }
+
+  // --- Stage 5 Single-Head Global Arc Overlay ---
+  function drawStage5SingleCanvas(time) {
+    const env = prepCanvas(document.getElementById("canvasStage5Single"));
+    if (!env) return;
+    const { ctx, W, H } = env;
+    const hIdx = Number(state.mhMode);
+    const hd = HEAD_DEFS[hIdx];
+    const { preset, heads } = state.cache;
+    const Hdata = heads[hIdx];
+    const qi = state.queryIdx;
+
+    const padX = 50;
+    const span = W - padX * 2;
+    const topY = 48;
+    const botY = H - 56;
+    const xs = Array.from({ length: 6 }, (_, t) => padX + (span * t) / 5);
+
+    // 1) Faint arcs for ALL other query tokens to reveal global head pattern
+    for (let i = 0; i < 6; i++) {
+      if (i === qi) continue;
+      for (let j = 0; j < 6; j++) {
+        if (state.useMask && j > i) continue;
+        const w = Hdata.weights[i][j];
+        if (w < 0.14) continue;
+        const p0 = { x: xs[j], y: topY + 14 };
+        const p3 = { x: xs[i], y: botY - 14 };
+        const midY = (p0.y + p3.y) * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.bezierCurveTo(p0.x, midY, p3.x, midY, p3.x, p3.y);
+        ctx.strokeStyle = `rgba(${hd.rgb}, ${(w * 0.22).toFixed(3)})`;
+        ctx.lineWidth = 1 + w * 2.4;
+        ctx.stroke();
+      }
+    }
+
+    // 2) Bright animated arcs for selected query qi
+    for (let j = 0; j < 6; j++) {
+      if (state.useMask && j > qi) continue;
+      const w = Hdata.weights[qi][j];
+      if (w < 0.04) continue;
+      const p0 = { x: xs[j], y: topY + 14 };
+      const p3 = { x: xs[qi], y: botY - 14 };
+      const midY = (p0.y + p3.y) * 0.5;
+      const p1 = { x: p0.x, y: midY + 12 };
+      const p2 = { x: p3.x, y: midY - 12 };
+
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      ctx.strokeStyle = `rgba(${hd.rgb}, ${(0.35 + w * 0.65).toFixed(3)})`;
+      ctx.lineWidth = 1.6 + w * 6.5;
+      ctx.stroke();
+
+      const count = Math.max(1, Math.round(w * 5));
+      for (let k = 0; k < count; k++) {
+        const u = (time * (0.35 + w * 0.65) + k / count + j * 0.17) % 1;
+        const pt = cubicPoint(p0, p1, p2, p3, u);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.5 + w * 2.8, 0, PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.shadowColor = hd.color;
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Draw top (Keys) & bottom (Queries) token nodes
+    for (let t = 0; t < 6; t++) {
+      const x = xs[t];
+      // Top Key node
+      ctx.beginPath();
+      ctx.arc(x, topY, 6, 0, PI * 2);
+      ctx.fillStyle = Hdata.weights[qi][t] > 0.2 ? hd.color : "#475569";
+      ctx.fill();
+      ctx.font = "600 11px ui-monospace, monospace";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.textAlign = "center";
+      ctx.fillText(preset.tokens[t], x, topY - 14);
+
+      // Bottom Query node
+      const isQ = t === qi;
+      ctx.beginPath();
+      ctx.arc(x, botY, isQ ? 8 : 5, 0, PI * 2);
+      ctx.fillStyle = isQ ? hd.color : "#334155";
+      ctx.fill();
+      if (isQ) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.font = `${isQ ? "700" : "500"} 11px ui-monospace, monospace`;
+      ctx.fillStyle = isQ ? hd.color : "#94a3b8";
+      ctx.fillText(preset.tokens[t], x, botY + 21);
+    }
+  }
+
+  // --- Stage 5 Parallel Mini Arc Canvases (3 heads) ---
+  function drawMiniArcCanvas(hIdx, time) {
+    const env = prepCanvas(document.getElementById("canvasMiniArc" + hIdx));
+    if (!env) return;
+    const { ctx, W, H } = env;
+    const { preset, heads } = state.cache;
+    const hd = HEAD_DEFS[hIdx];
+    const Hdata = heads[hIdx];
+    const qi = state.queryIdx;
+    const rowW = Hdata.weights[qi];
+
+    const padX = 22;
+    const span = W - padX * 2;
+    const baseY = H - 24;
+    const xs = Array.from({ length: 6 }, (_, t) => padX + (span * t) / 5);
+
+    for (let j = 0; j < 6; j++) {
+      if (state.useMask && j > qi) continue;
+      const w = rowW[j];
+      if (w < 0.04) continue;
+      const x0 = xs[j];
+      const x1 = xs[qi];
+      const arch = j === qi ? 18 : Math.min(H - 34, 18 + Math.abs(x1 - x0) * 0.34);
+
+      ctx.beginPath();
+      if (j === qi) {
+        ctx.arc(x0, baseY - 10, 9, 0.15 * PI, 0.85 * PI, true);
+      } else {
+        ctx.moveTo(x0, baseY - 6);
+        ctx.bezierCurveTo(x0, baseY - arch, x1, baseY - arch, x1, baseY - 6);
+      }
+      ctx.strokeStyle = `rgba(${hd.rgb}, ${(0.25 + w * 0.75).toFixed(2)})`;
+      ctx.lineWidth = 1.1 + w * 4.2;
+      ctx.stroke();
+
+      if (j !== qi && w >= 0.10) {
+        const p0 = { x: x0, y: baseY - 6 };
+        const p1 = { x: x0, y: baseY - arch };
+        const p2 = { x: x1, y: baseY - arch };
+        const p3 = { x: x1, y: baseY - 6 };
+        const u = (time * (0.45 + w * 0.7) + j * 0.21 + hIdx * 0.3) % 1;
+        const pt = cubicPoint(p0, p1, p2, p3, u);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.8, 0, PI * 2);
+        ctx.fillStyle = hd.color;
+        ctx.shadowColor = hd.color;
+        ctx.shadowBlur = 8;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    for (let t = 0; t < 6; t++) {
+      const isQ = t === qi;
+      ctx.beginPath();
+      ctx.arc(xs[t], baseY, isQ ? 5 : 3.5, 0, PI * 2);
+      ctx.fillStyle = isQ ? hd.color : (rowW[t] > 0.22 ? hd.color : "#475569");
+      ctx.fill();
+      ctx.font = `${isQ ? "700" : "500"} 9.5px ui-monospace, monospace`;
+      ctx.fillStyle = isQ ? hd.color : "#94a3b8";
+      ctx.textAlign = "center";
+      ctx.fillText(preset.tokens[t].slice(0, 4), xs[t], baseY + 14);
+    }
+  }
+
+  // --- Stage 5 Concat -> W_O Animated Pipeline Canvas ---
+  function drawConcatWOCanvas(time) {
+    const env = prepCanvas(document.getElementById("canvasConcatWO"));
+    if (!env) return;
+    const { ctx, W, H } = env;
+    const { preset } = state.cache;
+    const qi = state.queryIdx;
+
+    const srcX = W * 0.11;
+    const catX = W * 0.42;
+    const woX = W * 0.67;
+    const outX = W * 0.89;
+
+    const srcYs = [H * 0.22, H * 0.50, H * 0.78];
+    const headsMeta = [
+      { lbl: "h₁ (4d)", col: "#38bdf8", rgb: "56, 189, 248" },
+      { lbl: "h₂ (4d)", col: "#fbbf24", rgb: "251, 191, 36" },
+      { lbl: "h₃ (4d)", col: "#34d399", rgb: "52, 211, 153" }
+    ];
+
+    // 1) Draw 3 head streams merging into Concat block
+    const catH = 114;
+    const catW = 92;
+    headsMeta.forEach((hm, idx) => {
+      const sy = srcYs[idx];
+      const ty = H * 0.5 - catH / 2 + (idx + 0.5) * (catH / 3);
+      const p0 = { x: srcX + 42, y: sy };
+      const p3 = { x: catX - catW / 2 - 2, y: ty };
+      const p1 = { x: (p0.x + p3.x) * 0.55, y: sy };
+      const p2 = { x: (p0.x + p3.x) * 0.45, y: ty };
+
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
+      ctx.strokeStyle = `rgba(${hm.rgb}, 0.42)`;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      for (let k = 0; k < 3; k++) {
+        const u = (time * 0.52 + k * 0.33 + idx * 0.15) % 1;
+        const pt = cubicPoint(p0, p1, p2, p3, u);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 3.2, 0, PI * 2);
+        ctx.fillStyle = hm.col;
+        ctx.shadowColor = hm.col;
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Source pill
+      drawRoundRect(ctx, srcX - 42, sy - 15, 84, 30, 8);
+      ctx.fillStyle = `rgba(${hm.rgb}, 0.14)`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${hm.rgb}, 0.7)`;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.fillStyle = hm.col;
+      ctx.textAlign = "center";
+      ctx.fillText(hm.lbl, srcX, sy + 4);
+    });
+
+    // 2) Concat Block [h1 || h2 || h3]
+    drawRoundRect(ctx, catX - catW / 2, H * 0.5 - catH / 2, catW, catH, 10);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.65)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    headsMeta.forEach((hm, idx) => {
+      const segY = H * 0.5 - catH / 2 + 6 + idx * ((catH - 12) / 3);
+      const segH = (catH - 18) / 3;
+      drawRoundRect(ctx, catX - catW / 2 + 7, segY, catW - 14, segH, 5);
+      ctx.fillStyle = `rgba(${hm.rgb}, 0.22)`;
+      ctx.fill();
+      ctx.font = "700 10px ui-monospace, monospace";
+      ctx.fillStyle = hm.col;
+      ctx.textAlign = "center";
+      ctx.fillText(`h${idx + 1} [4]`, catX, segY + segH * 0.66);
+    });
+    ctx.font = "600 9.5px ui-monospace, monospace";
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "center";
+    ctx.fillText("CONCAT (12d)", catX, H * 0.5 + catH / 2 + 14);
+
+    // 3) Stream Concat -> W_O -> Output
+    const woW = 88;
+    const woH = 82;
+    const outW = 92;
+    const outH = 86;
+
+    // Concat -> W_O mixing lines
+    for (let r = 0; r < 3; r++) {
+      const yA = H * 0.5 - 32 + r * 32;
+      const yB = H * 0.5 - 24 + r * 24;
+      ctx.beginPath();
+      ctx.moveTo(catX + catW / 2 + 2, yA);
+      ctx.lineTo(woX - woW / 2 - 2, yB);
+      ctx.strokeStyle = `rgba(${headsMeta[r].rgb}, 0.45)`;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      const u = (time * 0.65 + r * 0.28) % 1;
+      const px = (catX + catW / 2 + 2) + (woX - woW / 2 - catX - catW / 2 - 4) * u;
+      const py = yA + (yB - yA) * u;
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, PI * 2);
+      ctx.fillStyle = headsMeta[r].col;
+      ctx.fill();
+    }
+
+    // W_O Box
+    drawRoundRect(ctx, woX - woW / 2, H * 0.5 - woH / 2, woW, woH, 10);
+    ctx.fillStyle = "rgba(30, 41, 59, 0.96)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(167, 139, 250, 0.72)";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Animated mixing matrix grid inside W_O
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const glow = 0.15 + 0.45 * (0.5 + 0.5 * SIN(time * 3.2 + r * 1.1 - c * 1.3));
+        ctx.fillStyle = `rgba(167, 139, 250, ${(glow * 0.45).toFixed(2)})`;
+        ctx.fillRect(woX - woW / 2 + 12 + c * 16, H * 0.5 - woH / 2 + 10 + r * 15, 11, 10);
+      }
+    }
+    ctx.font = "700 14px ui-monospace, monospace";
+    ctx.fillStyle = "#c4b5fd";
+    ctx.textAlign = "center";
+    ctx.fillText("W_O", woX, H * 0.5 + 4);
+    ctx.font = "600 9.5px ui-monospace, monospace";
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("12 × 12", woX, H * 0.5 + woH / 2 + 14);
+
+    // W_O -> Final Output stream
+    ctx.beginPath();
+    ctx.moveTo(woX + woW / 2 + 2, H * 0.5);
+    ctx.lineTo(outX - outW / 2 - 2, H * 0.5);
+    ctx.strokeStyle = "rgba(167, 139, 250, 0.6)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    for (let k = 0; k < 3; k++) {
+      const u = (time * 0.7 + k * 0.33) % 1;
+      const px = (woX + woW / 2 + 2) + (outX - outW / 2 - woX - woW / 2 - 4) * u;
+      ctx.beginPath();
+      ctx.arc(px, H * 0.5, 3.8, 0, PI * 2);
+      ctx.fillStyle = "#a78bfa";
+      ctx.shadowColor = "#a78bfa";
+      ctx.shadowBlur = 12;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Final Residual Output Box
+    drawRoundRect(ctx, outX - outW / 2, H * 0.5 - outH / 2, outW, outH, 11);
+    ctx.fillStyle = "rgba(167, 139, 250, 0.14)";
+    ctx.fill();
+    ctx.strokeStyle = "#a78bfa";
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+
+    ctx.font = "700 12.5px ui-monospace, monospace";
+    ctx.fillStyle = "#e9d5ff";
+    ctx.textAlign = "center";
+    ctx.fillText(`Δx[${qi}]`, outX, H * 0.5 - 10);
+    ctx.font = "600 11px ui-sans-serif, sans-serif";
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillText(`"${preset.tokens[qi]}"`, outX, H * 0.5 + 8);
+    ctx.font = "600 9.5px ui-monospace, monospace";
+    ctx.fillStyle = "#a78bfa";
+    ctx.fillText("dim C = 12", outX, H * 0.5 + 26);
+  }
+
+  // =========================================================================
+  // 6. MAIN 60FPS ANIMATION LOOP & STAGE TRANSITIONS
+  // =========================================================================
+  function tick(ts) {
+    if (!state.lastFrame) state.lastFrame = ts;
+    const dt = Math.min(0.05, (ts - state.lastFrame) / 1000);
+    state.lastFrame = ts;
+    state.t += dt;
+
+    // Auto-play progression across stages
+    if (state.playing) {
+      state.playTimer += dt;
+      const basePct = ((state.stage - 1) / 5) * 100;
+      const subPct = (state.playTimer / state.playStageDuration) * 20;
+      document.getElementById("playProgressFill").style.width = Math.min(100, basePct + subPct) + "%";
+      if (state.playTimer >= state.playStageDuration) {
+        state.playTimer = 0;
+        const nextStage = state.stage >= 5 ? 1 : state.stage + 1;
+        setStage(nextStage, true);
+      }
+    }
+
+    // Stage 2 row-by-row sweep animation
+    if (state.stage === 2 && state.sweepProgress < 6.5) {
+      const prevRow = Math.floor(state.sweepProgress);
+      state.sweepProgress = Math.min(6.5, state.sweepProgress + dt * 4.2);
+      if (Math.floor(state.sweepProgress) !== prevRow) {
+        renderStage2();
+      }
+    }
+
+    // Stage 3 animated veil drop -> softmax sequence
+    if (state.stage === 3 && state.stage3AutoSeq) {
+      state.stage3SeqTime += dt;
+      if (state.stage3SeqTime < 0.7) {
+        if (state.stage3Phase !== 0) {
+          state.stage3Phase = 0;
+          renderStage3();
+        }
+      } else if (state.stage3SeqTime < 1.9) {
+        const prevStep = Math.floor(state.veilAnim * 5);
+        state.veilAnim = Math.min(1, (state.stage3SeqTime - 0.7) / 1.0);
+        if (state.stage3Phase !== 1 || Math.floor(state.veilAnim * 5) !== prevStep) {
+          state.stage3Phase = 1;
+          renderStage3();
+        }
+      } else {
+        state.veilAnim = 1;
+        state.stage3AutoSeq = false;
+        if (state.stage3Phase !== 2) {
+          state.stage3Phase = 2;
+          renderStage3();
+        }
+      }
+    }
+
+    // Render active canvas(es) at 60fps
+    if (state.stage === 1) {
+      drawStage1Canvas(state.t);
+    } else if (state.stage === 3) {
+      drawStage3PeekCanvas(state.t);
+    } else if (state.stage === 4) {
+      drawStage4Canvas(state.t);
+    } else if (state.stage === 5) {
+      if (state.mhMode === "all") {
+        drawMiniArcCanvas(0, state.t);
+        drawMiniArcCanvas(1, state.t);
+        drawMiniArcCanvas(2, state.t);
+        drawConcatWOCanvas(state.t);
+      } else {
+        drawStage5SingleCanvas(state.t);
+      }
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // =========================================================================
+  // 7. INTERACTION HANDLERS
+  // =========================================================================
+  function selectQueryToken(tokIdx) {
+    state.queryIdx = tokIdx;
+    // Choose an informative default key for Stage 2 dot-product inspector
+    const H = state.cache.heads[state.activeHead];
+    let bestJ = 0;
+    let bestVal = -Infinity;
+    for (let j = 0; j < 6; j++) {
+      if (state.useMask && j > tokIdx) continue;
+      if (H.scaledScores[tokIdx][j] > bestVal) {
+        bestVal = H.scaledScores[tokIdx][j];
+        bestJ = j;
+      }
+    }
+    state.keyIdx = bestJ;
+    renderAllDOM();
+  }
+
+  function setStage(newStage, keepPlaying = false) {
+    state.stage = Math.max(1, Math.min(5, newStage));
+    if (!keepPlaying) {
+      state.playTimer = 0;
+    }
+    if (state.stage === 2) {
+      state.sweepProgress = 0;
+    }
+    if (state.stage === 3) {
+      state.stage3AutoSeq = true;
+      state.stage3SeqTime = 0;
+      state.veilAnim = 0;
+      state.stage3Phase = 0;
+    }
+    renderAllDOM();
+  }
+
+  function setPreset(idx) {
+    state.presetIdx = idx;
+    state.queryIdx = PRESETS[idx].defaultQuery;
+    recompute();
+    selectQueryToken(state.queryIdx);
+  }
+
+  // Bind buttons
+  document.getElementById("presetBtn0").addEventListener("click", () => setPreset(0));
+  document.getElementById("presetBtn1").addEventListener("click", () => setPreset(1));
+
+  document.getElementById("btnPrev").addEventListener("click", () => {
+    state.playing = false;
+    setStage(state.stage <= 1 ? 5 : state.stage - 1);
+  });
+  document.getElementById("btnNext").addEventListener("click", () => {
+    state.playing = false;
+    setStage(state.stage >= 5 ? 1 : state.stage + 1);
+  });
+  document.getElementById("btnPlay").addEventListener("click", () => {
+    state.playing = !state.playing;
+    if (state.playing) state.playTimer = 0;
+    renderHeaderAndScrubber();
+  });
+
+  for (let s = 1; s <= 5; s++) {
+    document.getElementById("stageTab" + s).addEventListener("click", () => {
+      state.playing = false;
+      setStage(s);
+    });
+  }
+
+  for (let h = 0; h < 3; h++) {
+    document.getElementById("gHead" + h).addEventListener("click", () => {
+      state.activeHead = h;
+      recompute();
+      selectQueryToken(state.queryIdx);
+    });
+  }
+
+  // Stage 2 controls
+  document.getElementById("btnToggleScale").addEventListener("click", () => {
+    state.useScale = !state.useScale;
+    renderAllDOM();
+  });
+  document.getElementById("btnReplaySweep").addEventListener("click", () => {
+    state.sweepProgress = 0;
+    renderStage2();
+  });
+
+  // Stage 3 controls
+  document.getElementById("btnToggleMask").addEventListener("click", () => {
+    state.useMask = !state.useMask;
+    state.stage3AutoSeq = false;
+    state.veilAnim = 1;
+    state.stage3Phase = 2;
+    // If turning mask OFF while on a token with no future keys (t=5), jump to the verb ("sat"/"gave") so peeking is immediate!
+    if (!state.useMask && state.queryIdx === 5) {
+      state.queryIdx = PRESETS[state.presetIdx].cheatVerbIdx;
+    }
+    renderAllDOM();
+  });
+
+  document.getElementById("btnInspectCheat").addEventListener("click", () => {
+    state.queryIdx = PRESETS[state.presetIdx].cheatVerbIdx;
+    state.keyIdx = PRESETS[state.presetIdx].cheatTargetIdx;
+    renderAllDOM();
+  });
+
+  for (let p = 0; p < 3; p++) {
+    document.getElementById("s3Phase" + p).addEventListener("click", () => {
+      state.stage3AutoSeq = false;
+      state.veilAnim = 1;
+      state.stage3Phase = p;
+      renderStage3();
+    });
+  }
+
+  document.getElementById("btnReplayVeil").addEventListener("click", () => {
+    state.stage3AutoSeq = true;
+    state.stage3SeqTime = 0;
+    state.veilAnim = 0;
+    state.stage3Phase = 0;
+    renderStage3();
+  });
+
+  // Stage 5 controls
+  ["0", "1", "2", "all"].forEach(m => {
+    const id = m === "all" ? "mhBtnAll" : "mhBtn" + m;
+    document.getElementById(id).addEventListener("click", () => {
+      state.mhMode = m;
+      if (m !== "all") state.activeHead = Number(m);
+      renderAllDOM();
+    });
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", e => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (e.key === "ArrowRight") {
+      state.playing = false;
+      setStage(state.stage >= 5 ? 1 : state.stage + 1);
+    } else if (e.key === "ArrowLeft") {
+      state.playing = false;
+      setStage(state.stage <= 1 ? 5 : state.stage - 1);
+    } else if (e.key === " ") {
+      e.preventDefault();
+      state.playing = !state.playing;
+      if (state.playing) state.playTimer = 0;
+      renderHeaderAndScrubber();
+    } else if (e.key >= "1" && e.key <= "6") {
+      selectQueryToken(Number(e.key) - 1);
+    } else if (e.key === "m" || e.key === "M") {
+      state.useMask = !state.useMask;
+      state.stage3AutoSeq = false;
+      state.veilAnim = 1;
+      state.stage3Phase = 2;
+      renderAllDOM();
+    } else if (e.key === "s" || e.key === "S") {
+      state.useScale = !state.useScale;
+      renderAllDOM();
+    }
+  });
+
+  // Init
+  recompute();
+  selectQueryToken(PRESETS[0].defaultQuery);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

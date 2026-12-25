@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>llm-basics — Interactive Visual Lab</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-hover: #243249;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at top right, #172554 0%, var(--bg) 52%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 40px 24px 64px;
+    line-height: 1.55;
+  }
+  .container { max-width: 1040px; margin: 0 auto; }
+  header { margin-bottom: 36px; }
+  .eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 8px;
+  }
+  h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
+  .subtitle { color: var(--muted); max-width: 680px; font-size: 15px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    background: var(--card-hover);
+    border-color: var(--accent, var(--cyan));
+  }
+  .badge {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+    border: 1px solid currentColor;
+    width: fit-content;
+  }
+  .b-m0 { color: var(--cyan); }
+  .b-m1 { color: var(--emerald); }
+  .b-m2 { color: var(--amber); }
+  .b-m3 { color: var(--violet); }
+  .b-s3 { color: var(--rose); }
+  .card h2 { font-size: 19px; font-weight: 650; margin-bottom: 8px; }
+  .card p { font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+  .tip {
+    font-size: 12.5px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    color: #cbd5e1;
+  }
+  .tip strong { color: var(--text); }
+  footer {
+    margin-top: 40px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow">llm-basics · interactive visual lab</div>
+    <h1>From Tensors to Looped Latent Reasoning</h1>
+    <p class="subtitle">
+      100% offline, interactive HTML5 &amp; Canvas visualizers built to pair with our bottom-up PyTorch milestones. Poke at sliders, step animations, and verify the math live.
+    </p>
+  </header>
+
+  <main class="grid">
+    <a class="card" href="./m0_foundations.html" style="--accent: #38bdf8;">
+      <div>
+        <span class="badge b-m0">Milestone 0</span>
+        <h2>Tensors, Matmul &amp; Autograd</h2>
+        <p>Visualizes 0D–3D <code>(B, T, C)</code> shapes, right-aligned broadcasting, batched matmul sweeps, forward/backward gradient pulses, and Softmax cross-entropy.</p>
+      </div>
+      <div class="tip"><strong>Try first:</strong> Toggle <em>"Forget zero_grad()"</em> in Tab 3 and watch gradients double.</div>
+    </a>
+
+    <a class="card" href="./m1_bigram_sampling.html" style="--accent: #34d399;">
+      <div>
+        <span class="badge b-m1">Milestone 1</span>
+        <h2>Bigram LM &amp; Autoregressive Sampling</h2>
+        <p>Shifted input/target windows, a real in-browser trainable <code>V×V</code> embedding heatmap (proving one-hot × W == row lookup), and animated temperature sampling.</p>
+      </div>
+      <div class="tip"><strong>Try first:</strong> Hit <em>Auto-Train</em> and watch the uniform table sharpen into English letter pairs.</div>
+    </a>
+
+    <a class="card" href="./m2_causal_attention.html" style="--accent: #fbbf24;">
+      <div>
+        <span class="badge b-m2">Milestone 2</span>
+        <h2>Causal Self-Attention &amp; Multi-Head</h2>
+        <p>Step-by-step Q/K/V projections, <code>Q@Kᵀ/√d_k</code> affinity grid, causal <code>-∞</code> upper-triangle masking, glowing value routing arcs, and 3 specialized heads.</p>
+      </div>
+      <div class="tip"><strong>Try first:</strong> Click token <code>"its"</code> in Head 2 and toggle the causal mask ON/OFF.</div>
+    </a>
+
+    <a class="card" href="./m3_m4_residual_rope.html" style="--accent: #a78bfa;">
+      <div>
+        <span class="badge b-m3">Milestones 3 &amp; 4</span>
+        <h2>Residual Highway &amp; RoPE Clocks</h2>
+        <p>Compare forward signal and backward gradient flow with residuals ON vs. OFF, then spin 2D RoPE clock faces to see relative-distance dot-product invariance.</p>
+      </div>
+      <div class="tip"><strong>Try first:</strong> Hit <em>Play Simultaneous Shift</em> in RoPE and watch the dot product stay frozen.</div>
+    </a>
+
+    <a class="card" href="./s3_looped_latent.html" style="--accent: #fb7185;">
+      <div>
+        <span class="badge b-s3">Stage 3 Preview</span>
+        <h2>Looped Latent-Space Reasoning</h2>
+        <p>Recurrent-depth core block solving multi-hop graphs beyond training depth, with a 2D latent trajectory canvas, live per-loop Logit Lens, and Truncated BPTT VRAM tracker.</p>
+      </div>
+      <div class="tip"><strong>Try first:</strong> Pick the 9-hop graph, push <code>R &gt; 6</code>, and toggle <em>Truncated BPTT</em>.</div>
+    </a>
+  </main>
+
+  <footer>
+    <span>Repo: henninggaertner/llm-basics</span>
+    <span>Zero external CDNs · Pure HTML/CSS/JS</span>
+  </footer>
+</div>
+</body>
+</html>
