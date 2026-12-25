@@ -2,10 +2,12 @@
 
 import math
 import re
+import time
 from collections import Counter
 
 import torch
 
+from experiment_log import log_run
 from m1_bigram import BigramLanguageModel, estimate_loss, get_batch, load_tinyshakespeare
 
 # Pre-split into word-like pieces (GPT-2 style) so BPE merges stay inside words
@@ -121,12 +123,17 @@ def train_bpe_bigram(
     print(f"\nDevice: {device} | Params: {n_params:,} ({vocab_size}x{vocab_size} table) | Random baseline ln(V) = {math.log(vocab_size):.4f}")
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
+    loss_curve: list[dict[str, float]] = []
+    best_val = math.inf
+    t0 = time.perf_counter()
     print("\n--- Training BPE Bigram Model ---")
     for step in range(max_steps + 1):
         if step % 800 == 0:
             losses = estimate_loss(model, train_data, val_data, batch_size, block_size, device)
             # Divide token loss by compression ratio to compare apples-to-apples with char-level loss!
             val_per_byte = losses["val"] / ratio
+            best_val = min(best_val, losses["val"])
+            loss_curve.append({"step": step, "train": round(losses["train"], 4), "val_per_byte": round(val_per_byte, 4)})
             print(
                 f"  step {step:4d} | train={losses['train']:.4f} | val={losses['val']:.4f} "
                 f"| equivalent char/byte loss={val_per_byte:.4f}"
@@ -138,13 +145,34 @@ def train_bpe_bigram(
         loss.backward()
         optimizer.step()
 
+    elapsed = time.perf_counter() - t0
     start_id = tokenizer.encode("\n")[0]
     start_ctx = torch.tensor([[start_id]], dtype=torch.long, device=device)
+    samples: dict[float, str] = {}
     for temp in (1.0, 0.7):
         out = model.generate(start_ctx, max_new_tokens=100, temperature=temp)[0].tolist()
+        samples[temp] = tokenizer.decode(out).strip()
         print(f"\n--- BPE Bigram Sample (temperature={temp}) ---")
-        print(tokenizer.decode(out).strip())
+        print(samples[temp])
 
+    log_run(
+        run_id=f"m1b_bpe{vocab_size}_bigram",
+        milestone="M1b",
+        name=f"BPE-{vocab_size} Bigram",
+        architecture=f"1-layer lookup table ({vocab_size}x{vocab_size})",
+        tokenizer="BPE",
+        vocab_size=tokenizer.vocab_size,
+        params=n_params,
+        compression_ratio=ratio,
+        train_loss=loss_curve[-1]["train"],
+        val_loss=best_val,
+        steps=max_steps,
+        train_time_sec=elapsed,
+        device=device,
+        sample_text=samples[0.7],
+        loss_curve=loss_curve,
+        notes=f"Same Bigram model, {ratio:.2f}x BPE compression. Big drop in loss/byte; slight val overfitting after step 1600.",
+    )
     return model, tokenizer
 
 

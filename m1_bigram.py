@@ -1,12 +1,15 @@
 """Milestone 1: Character-Level Bigram Language Model on TinyShakespeare."""
 
 import math
+import time
 import urllib.request
 from pathlib import Path
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+from experiment_log import log_run
 
 DATA_URL = "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt"
 DATA_PATH = Path("data/tinyshakespeare.txt")
@@ -121,10 +124,13 @@ def train_bigram(
     print(before_sample.strip())
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
+    loss_curve: list[dict[str, float]] = []
+    t0 = time.perf_counter()
     print("\n--- Training Bigram Model ---")
     for step in range(max_steps + 1):
         if step % 600 == 0:
             losses = estimate_loss(model, train_data, val_data, batch_size, block_size, device)
+            loss_curve.append({"step": step, "train": round(losses["train"], 4), "val_per_byte": round(losses["val"], 4)})
             print(f"  step {step:4d} | train loss={losses['train']:.4f} | val loss={losses['val']:.4f}")
 
         xb, yb = get_batch(train_data, batch_size, block_size, device)
@@ -133,11 +139,32 @@ def train_bigram(
         loss.backward()
         optimizer.step()
 
+    elapsed = time.perf_counter() - t0
+    samples: dict[float, str] = {}
     for temp in (1.0, 0.5):
         out = model.generate(start_ctx, max_new_tokens=200, temperature=temp)[0].tolist()
+        samples[temp] = tokenizer.decode(out).strip()
         print(f"\n--- Sample AFTER training (temperature={temp}) ---")
-        print(tokenizer.decode(out).strip())
+        print(samples[temp])
 
+    log_run(
+        run_id="m1_char_bigram",
+        milestone="M1",
+        name="Char Bigram",
+        architecture="1-layer lookup table (65x65)",
+        tokenizer="Char",
+        vocab_size=tokenizer.vocab_size,
+        params=n_params,
+        compression_ratio=1.0,
+        train_loss=loss_curve[-1]["train"],
+        val_loss=loss_curve[-1]["val_per_byte"],
+        steps=max_steps,
+        train_time_sec=elapsed,
+        device=device,
+        sample_text=samples[1.0],
+        loss_curve=loss_curve,
+        notes="1-character memory wall; learned English pairs & ALL-CAPS speaker cues.",
+    )
     return model, tokenizer
 
 

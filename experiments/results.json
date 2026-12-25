@@ -1,0 +1,127 @@
+[
+  {
+    "id": "m0_random_baseline",
+    "milestone": "M0",
+    "name": "Random Uniform",
+    "architecture": "Untrained uniform guess (1/65)",
+    "tokenizer": "Char",
+    "vocab_size": 65,
+    "params": 0,
+    "compression_ratio": 1.0,
+    "train_loss": 4.1744,
+    "val_loss": 4.1744,
+    "val_loss_per_byte": 4.1744,
+    "bpb": 6.0224,
+    "steps": 0,
+    "train_time_sec": 0.0,
+    "device": "cpu",
+    "sample_text": "SKIcLT;AcELMoTbvZv C?nq-QE33:CJqkOKH-q;:la!oiywkHjgChzbQ?u!3bLIgwevmyFJGUGp\nwnYWmnxKWWev-tDqXErVKLgJt-wBpm&yiltNCjeO3:Cx",
+    "loss_curve": [],
+    "notes": "Theoretical random guessing floor: -ln(1/65) = 4.1744 nats/byte.",
+    "timestamp": "2026-12-25 20:17 UTC"
+  },
+  {
+    "id": "m1_char_bigram",
+    "milestone": "M1",
+    "name": "Char Bigram",
+    "architecture": "1-layer lookup table (65x65)",
+    "tokenizer": "Char",
+    "vocab_size": 65,
+    "params": 4225,
+    "compression_ratio": 1.0,
+    "train_loss": 2.4513,
+    "val_loss": 2.4863,
+    "val_loss_per_byte": 2.4863,
+    "bpb": 3.587,
+    "steps": 3000,
+    "train_time_sec": 3.1,
+    "device": "cpu",
+    "sample_text": "Boronof weis\nWpit;\n\nIN lsthaowhowso t o corurit thing thou hin hind hedonsritheuer fr, mes w wive le idur\nTARGOMENRSARIUT:\nCHe hl'dolagho ancu fo f thid g MIULOF:\nGouexheENGDurag onoer,",
+    "loss_curve": [
+      {
+        "step": 0,
+        "train": 4.7323,
+        "val_per_byte": 4.7191
+      },
+      {
+        "step": 600,
+        "train": 2.5375,
+        "val_per_byte": 2.554
+      },
+      {
+        "step": 1200,
+        "train": 2.4686,
+        "val_per_byte": 2.4967
+      },
+      {
+        "step": 1800,
+        "train": 2.4541,
+        "val_per_byte": 2.4865
+      },
+      {
+        "step": 2400,
+        "train": 2.4539,
+        "val_per_byte": 2.4982
+      },
+      {
+        "step": 3000,
+        "train": 2.4513,
+        "val_per_byte": 2.4863
+      }
+    ],
+    "notes": "1-character memory wall; learned English letter pairs and ALL-CAPS speaker cues.",
+    "timestamp": "2026-12-25 20:17 UTC"
+  },
+  {
+    "id": "m1b_bpe512_bigram",
+    "milestone": "M1b",
+    "name": "BPE-512 Bigram",
+    "architecture": "1-layer lookup table (512x512)",
+    "tokenizer": "BPE",
+    "vocab_size": 512,
+    "params": 262144,
+    "compression_ratio": 1.93,
+    "train_loss": 3.4458,
+    "val_loss": 3.6797,
+    "val_loss_per_byte": 1.9066,
+    "bpb": 2.7506,
+    "steps": 4000,
+    "train_time_sec": 39.0,
+    "device": "cpu",
+    "sample_text": "Seeperved\nPerity.\nLANGrave,\nBy greaties\n\nWAR Lad\nIs to mother, my lords:\nIXETHAUDULooks an owhee'tay, Viresence,\n\nI have powe must be make lething, ungentatyes,",
+    "loss_curve": [
+      {
+        "step": 0,
+        "train": 6.7124,
+        "val_per_byte": 3.4864
+      },
+      {
+        "step": 800,
+        "train": 3.4779,
+        "val_per_byte": 1.9189
+      },
+      {
+        "step": 1600,
+        "train": 3.4658,
+        "val_per_byte": 1.9063
+      },
+      {
+        "step": 2400,
+        "train": 3.444,
+        "val_per_byte": 1.907
+      },
+      {
+        "step": 3200,
+        "train": 3.4537,
+        "val_per_byte": 1.9189
+      },
+      {
+        "step": 4000,
+        "train": 3.4458,
+        "val_per_byte": 1.9193
+      }
+    ],
+    "notes": "Same Bigram model, 1.93x BPE compression. Huge -0.58 drop in loss/byte; slight val overfitting after step 1600.",
+    "timestamp": "2026-12-25 20:17 UTC"
+  }
+]

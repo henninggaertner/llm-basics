@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shakespeare Progress — llm-basics</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-deep: #0b1120;
+    --card: #1e293b;
+    --card-alt: #162033;
+    --border: #334155;
+    --text: #f1f5f9;
+    --text-dim: #cbd5e1;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --violet: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: radial-gradient(circle at 12% 0%, #172554 0%, var(--bg) 42%, var(--bg-deep) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 28px 20px 64px;
+    line-height: 1.55;
+  }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .top-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .hub-link {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.65);
+    transition: all 0.15s ease;
+  }
+  .hub-link:hover { color: var(--cyan); border-color: rgba(56, 189, 248, 0.5); }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--emerald);
+  }
+  h1 { font-size: clamp(24px, 3vw, 32px); font-weight: 750; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 14px; max-width: 680px; margin-top: 4px; }
+
+  /* Hover Glossary */
+  .gloss {
+    border-bottom: 1.5px dotted var(--cyan);
+    cursor: help;
+    color: var(--text);
+  }
+  #glossTip {
+    position: fixed;
+    z-index: 999;
+    max-width: 300px;
+    background: #0b1120;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    box-shadow: 0 14px 32px rgba(2, 6, 23, 0.7);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  #glossTip.show { opacity: 1; transform: translateY(0); }
+  #glossTip strong { display: block; color: var(--cyan); font-family: var(--mono); font-size: 11.5px; margin-bottom: 3px; }
+
+  /* KPI strip */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .kpi-label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.06em; }
+  .kpi-val { font-family: var(--mono); font-size: 26px; font-weight: 700; margin: 4px 0 2px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+
+  /* Cards & Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 18px; margin-bottom: 20px; }
+  @media (max-width: 540px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .grid-2 .card { margin-bottom: 0; }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size: 16.5px; font-weight: 700; }
+  .card-note { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  .pill-bar {
+    display: inline-flex;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .pill-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .pill-btn.active { background: var(--card); color: var(--cyan); box-shadow: 0 2px 8px rgba(56, 189, 248, 0.18); }
+
+  /* Bar Chart */
+  .bar-list { display: flex; flex-direction: column; gap: 12px; }
+  .bar-row { display: grid; grid-template-columns: 155px 1fr 78px; align-items: center; gap: 10px; cursor: pointer; padding: 4px 6px; border-radius: 8px; transition: background 0.12s; }
+  .bar-row:hover, .bar-row.selected { background: rgba(56, 189, 248, 0.08); }
+  .bar-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-tag { font-family: var(--mono); font-size: 10.5px; color: var(--muted); display: block; }
+  .bar-track { height: 22px; background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; position: relative; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.35s cubic-bezier(.2,.8,.2,1); }
+  .bar-num { font-family: var(--mono); font-size: 12.5px; text-align: right; font-weight: 600; }
+
+  /* SVG Curve */
+  .svg-wrap { width: 100%; background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--text-dim); }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11.5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid rgba(51, 65, 85, 0.7); white-space: nowrap; }
+  th { font-family: var(--mono); font-size: 11px; text-transform: uppercase; color: var(--muted); cursor: pointer; user-select: none; }
+  th:hover { color: var(--cyan); }
+  tr.run-row { cursor: pointer; transition: background 0.12s; }
+  tr.run-row:hover { background: rgba(56, 189, 248, 0.06); }
+  tr.run-row.selected { background: rgba(56, 189, 248, 0.12); }
+  .badge {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+  }
+
+  /* Shakespeare Samples */
+  .sample-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .sample-card {
+    background: var(--card-alt);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s;
+  }
+  .sample-card.selected { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25); }
+  .sample-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sample-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .sample-pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(51, 65, 85, 0.7);
+    border-radius: 8px;
+    padding: 10px 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.5;
+    flex: 1;
+  }
+  .sample-note { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="top-row">
+        <a class="hub-link" href="./index.html">&larr; Visual Lab Hub</a>
+        <span class="eyebrow">TinyShakespeare Benchmark Tracker</span>
+      </div>
+      <h1>Shakespeare Progress Log</h1>
+      <p class="sub">
+        Every milestone trained on the exact same 1.11M-byte TinyShakespeare corpus, compared apples-to-apples via
+        <span class="gloss" data-term="Equivalent Loss per Byte" data-def="Validation cross-entropy divided by tokenizer compression ratio (bytes per token). Lets us compare char-level (V=65) and BPE (V=512+) models fairly on the exact same text.">loss per byte</span>
+        and
+        <span class="gloss" data-term="Bits per Byte (BPB)" data-def="Loss per byte divided by ln(2). Measures how many bits of information the model needs to encode each character of Shakespeare. Lower is smarter!">bits per byte (BPB)</span>,
+        alongside training time and real generated text.
+      </p>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpiStrip"></section>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Apples-to-Apples Comparison</h2>
+          <div class="card-note">Lower loss/byte = better compression &amp; smarter Shakespeare</div>
+        </div>
+        <div class="pill-bar" id="metricBar">
+          <button class="pill-btn active" data-metric="val_loss_per_byte">Loss / Byte</button>
+          <button class="pill-btn" data-metric="bpb">BPB</button>
+          <button class="pill-btn" data-metric="train_time_sec">Time (s)</button>
+          <button class="pill-btn" data-metric="params">Params</button>
+        </div>
+      </div>
+      <div class="bar-list" id="barChart"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Validation Loss / Byte Curves</h2>
+          <div class="card-note">Normalized progress over training steps across milestones</div>
+        </div>
+      </div>
+      <div class="svg-wrap" id="curveWrap"></div>
+      <div class="legend" id="curveLegend"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Experiment Leaderboard</h2>
+        <div class="card-note">Click any column header to sort, or click a row to spotlight its sample below</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="milestone">Milestone</th>
+            <th data-sort="name">Experiment</th>
+            <th data-sort="tokenizer">Tokenizer</th>
+            <th data-sort="params">Params</th>
+            <th data-sort="val_loss">Val Loss (tok)</th>
+            <th data-sort="val_loss_per_byte">Loss / Byte &darr;</th>
+            <th data-sort="bpb">BPB</th>
+            <th data-sort="train_time_sec">Train Time</th>
+            <th data-sort="device">Device</th>
+          </tr>
+        </thead>
+        <tbody id="leaderBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Generated Shakespeare Evolution</h2>
+        <div class="card-note">Watch the exact text evolve from random noise &rarr; letter pairs &rarr; BPE phrases &rarr; Attention &rarr; Mini-GPT</div>
+      </div>
+    </div>
+    <div class="sample-grid" id="sampleGrid"></div>
+  </section>
+</div>
+
+<div id="glossTip" role="tooltip"></div>
+
+<script src="./shakespeare_data.js"></script>
+<script>
+const RUNS = window.SHAKESPEARE_RUNS || [];
+const PALETTE = ["#94a3b8", "#38bdf8", "#34d399", "#fbbf24", "#a78bfa", "#fb7185"];
+let activeMetric = "val_loss_per_byte";
+let sortKey = "val_loss_per_byte";
+let sortAsc = true;
+let selectedId = RUNS.length ? RUNS[RUNS.length - 1].id : null;
+
+function colorFor(idx) { return PALETTE[idx % PALETTE.length]; }
+function fmtParams(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+  return String(n);
+}
+function fmtTime(s) {
+  if (s === 0) return "0s";
+  if (s < 60) return s.toFixed(1) + "s";
+  const m = Math.floor(s / 60), rem = Math.round(s % 60);
+  return `${m}m ${rem}s`;
+}
+
+function renderKPIs() {
+  const trained = RUNS.filter(r => r.steps > 0);
+  const best = trained.reduce((a, b) => (a.val_loss_per_byte < b.val_loss_per_byte ? a : b), trained[0] || RUNS[0]);
+  const baseline = RUNS.find(r => r.steps === 0);
+  const gain = baseline && best ? ((1 - best.val_loss_per_byte / baseline.val_loss_per_byte) * 100).toFixed(1) : "0";
+  const totalTime = RUNS.reduce((acc, r) => acc + (r.train_time_sec || 0), 0);
+
+  document.getElementById("kpiStrip").innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">Best Loss / Byte</div>
+      <div class="kpi-val" style="color:var(--emerald)">${best ? best.val_loss_per_byte.toFixed(3) : "—"}</div>
+      <div class="kpi-sub">${best ? best.name : "No runs yet"} (${best ? best.bpb.toFixed(2) + " BPB" : ""})</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Gain vs Random</div>
+      <div class="kpi-val" style="color:var(--cyan)">-${gain}%</div>
+      <div class="kpi-sub">from ${baseline ? baseline.val_loss_per_byte.toFixed(3) : "4.174"} random baseline</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Experiments Logged</div>
+      <div class="kpi-val" style="color:var(--amber)">${RUNS.length}</div>
+      <div class="kpi-sub">across ${new Set(RUNS.map(r => r.milestone)).size} milestone(s)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Total Train Time</div>
+      <div class="kpi-val" style="color:var(--violet)">${fmtTime(totalTime)}</div>
+      <div class="kpi-sub">cumulative compute spent so far</div>
+    </div>
+  `;
+}
+
+function renderBars() {
+  const maxVal = Math.max(...RUNS.map(r => r[activeMetric] || 0), 0.001);
+  const container = document.getElementById("barChart");
+  container.innerHTML = RUNS.map((r, i) => {
+    const val = r[activeMetric] || 0;
+    const pct = Math.max(3, (val / maxVal) * 100);
+    const label = activeMetric === "params" ? fmtParams(val)
+      : activeMetric === "train_time_sec" ? fmtTime(val)
+      : val.toFixed(3);
+    const sel = r.id === selectedId ? "selected" : "";
+    return `
+      <div class="bar-row ${sel}" data-id="${r.id}">
+        <div>
+          <span class="bar-name">${r.name}</span>
+          <span class="bar-tag">${r.milestone} &middot; ${r.device}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${pct}%; background:${colorFor(i)};"></div>
+        </div>
+        <div class="bar-num" style="color:${colorFor(i)}">${label}</div>
+      </div>
+    `;
+  }).join("");
+  container.querySelectorAll(".bar-row").forEach(el => {
+    el.addEventListener("click", () => { selectedId = el.dataset.id; renderAll(); });
+  });
+}
+
+function renderCurves() {
+  const W = 500, H = 235, pad = { l: 46, r: 16, t: 16, b: 32 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const curvedRuns = RUNS.map((r, i) => ({ r, color: colorFor(i) })).filter(x => x.r.loss_curve && x.r.loss_curve.length > 1);
+
+  const allVals = curvedRuns.flatMap(x => x.r.loss_curve.map(p => p.val_per_byte));
+  const yMax = Math.max(4.4, ...allVals);
+  const yMin = Math.max(0, Math.min(1.2, ...allVals) - 0.15);
+  const maxStep = Math.max(1, ...curvedRuns.flatMap(x => x.r.loss_curve.map(p => p.step)));
+
+  const xPos = s => pad.l + (s / maxStep) * iw;
+  const yPos = v => pad.t + (1 - (v - yMin) / (yMax - yMin)) * ih;
+
+  let grid = "";
+  for (let k = 0; k <= 4; k++) {
+    const v = yMin + (k / 4) * (yMax - yMin);
+    const y = yPos(v);
+    grid += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#334155" stroke-dasharray="3,4" />`;
+    grid += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="10.5" font-family="monospace">${v.toFixed(1)}</text>`;
+  }
+  const randY = yPos(Math.log(65));
+  grid += `<line x1="${pad.l}" y1="${randY}" x2="${W - pad.r}" y2="${randY}" stroke="#fb7185" stroke-opacity="0.55" stroke-dasharray="5,4" />`;
+  grid += `<text x="${W - pad.r - 4}" y="${randY - 5}" text-anchor="end" fill="#fb7185" font-size="10" font-family="monospace">random ln(65)=4.17</text>`;
+
+  const paths = curvedRuns.map(({ r, color }) => {
+    const pts = r.loss_curve.map(p => `${xPos(p.step).toFixed(1)},${yPos(p.val_per_byte).toFixed(1)}`).join(" ");
+    const dots = r.loss_curve.map(p => `<circle cx="${xPos(p.step).toFixed(1)}" cy="${yPos(p.val_per_byte).toFixed(1)}" r="3.5" fill="${color}" />`).join("");
+    const sw = r.id === selectedId ? 3.2 : 2;
+    return `<polyline fill="none" stroke="${color}" stroke-width="${sw}" points="${pts}" />${dots}`;
+  }).join("");
+
+  document.getElementById("curveWrap").innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+      ${grid}
+      ${paths}
+      <text x="${pad.l + iw / 2}" y="${H - 6}" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">training step (0 &rarr; ${maxStep})</text>
+    </svg>
+  `;
+  document.getElementById("curveLegend").innerHTML = curvedRuns.map(({ r, color }) =>
+    `<span class="legend-item"><span class="dot" style="background:${color}"></span>${r.milestone}: ${r.name}</span>`
+  ).join("");
+}
+
+function renderTable() {
+  const sorted = [...RUNS].sort((a, b) => {
+    const av = a[sortKey], bv = b[sortKey];
+    if (typeof av === "string") return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+    return sortAsc ? av - bv : bv - av;
+  });
+  const tbody = document.getElementById("leaderBody");
+  tbody.innerHTML = sorted.map(r => {
+    const origIdx = RUNS.findIndex(x => x.id === r.id);
+    const c = colorFor(origIdx);
+    const sel = r.id === selectedId ? "selected" : "";
+    return `
+      <tr class="run-row ${sel}" data-id="${r.id}">
+        <td><span class="badge" style="color:${c}">${r.milestone}</span></td>
+        <td><strong>${r.name}</strong></td>
+        <td class="mono">${r.tokenizer} (V=${r.vocab_size})</td>
+        <td class="mono">${fmtParams(r.params)}</td>
+        <td class="mono">${r.val_loss.toFixed(3)}</td>
+        <td class="mono" style="color:${c};font-weight:700">${r.val_loss_per_byte.toFixed(4)}</td>
+        <td class="mono">${r.bpb.toFixed(3)}</td>
+        <td class="mono">${fmtTime(r.train_time_sec)}</td>
+        <td class="mono">${r.device}</td>
+      </tr>
+    `;
+  }).join("");
+  tbody.querySelectorAll("tr.run-row").forEach(tr => {
+    tr.addEventListener("click", () => { selectedId = tr.dataset.id; renderAll(); });
+  });
+}
+
+function renderSamples() {
+  const grid = document.getElementById("sampleGrid");
+  grid.innerHTML = RUNS.map((r, i) => {
+    const c = colorFor(i);
+    const sel = r.id === selectedId ? "selected" : "";
+    return `
+      <div class="sample-card ${sel}" data-id="${r.id}">
+        <div class="sample-head">
+          <span class="badge" style="color:${c}">${r.milestone} &middot; ${r.name}</span>
+          <span class="sample-meta">${r.val_loss_per_byte.toFixed(3)} /byte &middot; ${fmtTime(r.train_time_sec)}</span>
+        </div>
+        <pre class="sample-pre">${r.sample_text.replace(/</g, "&lt;")}</pre>
+        <div class="sample-note">${r.notes || r.architecture}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderAll() {
+  renderKPIs();
+  renderBars();
+  renderCurves();
+  renderTable();
+  renderSamples();
+}
+
+document.getElementById("metricBar").addEventListener("click", e => {
+  const btn = e.target.closest(".pill-btn");
+  if (!btn) return;
+  activeMetric = btn.dataset.metric;
+  document.querySelectorAll("#metricBar .pill-btn").forEach(b => b.classList.toggle("active", b === btn));
+  renderBars();
+});
+
+document.querySelectorAll("th[data-sort]").forEach(th => {
+  th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = true; }
+    renderTable();
+  });
+});
+
+// Hover glossary tooltip
+const tip = document.getElementById("glossTip");
+document.querySelectorAll(".gloss").forEach(el => {
+  const show = () => {
+    tip.innerHTML = `<strong>${el.dataset.term}</strong>${el.dataset.def}`;
+    tip.classList.add("show");
+    const r = el.getBoundingClientRect();
+    const tw = tip.offsetWidth || 280;
+    const left = Math.min(window.innerWidth - tw - 12, Math.max(12, r.left));
+    tip.style.left = left + "px";
+    tip.style.top = (r.bottom + 8) + "px";
+  };
+  el.addEventListener("mouseenter", show);
+  el.addEventListener("mouseleave", () => tip.classList.remove("show"));
+});
+
+renderAll();
+</script>
+</body>
+</html>
