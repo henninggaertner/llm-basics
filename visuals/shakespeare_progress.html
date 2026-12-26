@@ -644,6 +644,63 @@ const RUNS = [
     ],
     "notes": "Full 4-block Mini-GPT (Attention + GELU MLP + Residual Stream + Pre-LayerNorm) over ~123 chars of context.",
     "timestamp": "2026-12-26 12:23 UTC"
+  },
+  {
+    "id": "m3_minigpt_6L_l4_bpe512",
+    "milestone": "M3 (L4)",
+    "name": "Mini-GPT 5M (6L, L4)",
+    "architecture": "6-layer Pre-Norm GPT (8 heads, C=256, 4C GELU MLP, T=128)",
+    "tokenizer": "BPE",
+    "vocab_size": 512,
+    "params": 5029888,
+    "compression_ratio": 1.93,
+    "train_loss": 1.0997,
+    "val_loss": 2.8542,
+    "val_loss_per_byte": 1.4789,
+    "bpb": 2.1335,
+    "steps": 3000,
+    "train_time_sec": 197.3,
+    "device": "cuda (L4)",
+    "sample_text": "HENRY BOLINGBROKE:\nSo many guests will have it in my designs\nTo flow the noble duke and noble affliction.\n\nKING RICHARD II:\nThanks, gentle Hector, Stanley, and jocund in\nWhat corruption gain of the rocks,\nWhose sets haught but between and virtue!\n\nJOHN OF GAUNT:\nYou shall not be avo",
+    "loss_curve": [
+      {
+        "step": 0,
+        "train": 6.4068,
+        "val_per_byte": 3.3226
+      },
+      {
+        "step": 500,
+        "train": 2.5557,
+        "val_per_byte": 1.548
+      },
+      {
+        "step": 1000,
+        "train": 2.1408,
+        "val_per_byte": 1.4787
+      },
+      {
+        "step": 1500,
+        "train": 1.8512,
+        "val_per_byte": 1.5272
+      },
+      {
+        "step": 2000,
+        "train": 1.5651,
+        "val_per_byte": 1.5905
+      },
+      {
+        "step": 2500,
+        "train": 1.3086,
+        "val_per_byte": 1.6899
+      },
+      {
+        "step": 3000,
+        "train": 1.0997,
+        "val_per_byte": 1.7607
+      }
+    ],
+    "notes": "First Colab L4 GPU run! New #1 record (1.4787/byte at step 1000), real Richard II cast talking in blank verse, and a textbook overfitting U-curve after ~16 epochs on 520k training tokens.",
+    "timestamp": "2026-12-26 12:33 UTC"
   }
 ];
 /* SHAKESPEARE_DATA_END */
