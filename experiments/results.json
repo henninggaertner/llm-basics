@@ -279,5 +279,62 @@
     ],
     "notes": "BPE-512 (1.93x) + 4-head causal attention over T=32 tokens (~61 chars). 3x fewer params than BPE Bigram!",
     "timestamp": "2026-12-26 11:23 UTC"
+  },
+  {
+    "id": "m3_minigpt_4L_bpe512",
+    "milestone": "M3",
+    "name": "Mini-GPT (4L, BPE-512)",
+    "architecture": "4-layer Pre-Norm GPT (4 heads, C=96, 4C GELU MLP, T=64)",
+    "tokenizer": "BPE",
+    "vocab_size": 512,
+    "params": 551360,
+    "compression_ratio": 1.93,
+    "train_loss": 2.7788,
+    "val_loss": 3.0573,
+    "val_loss_per_byte": 1.5839,
+    "bpb": 2.2851,
+    "steps": 1200,
+    "train_time_sec": 201.33,
+    "device": "cpu",
+    "sample_text": "Thy like you:\nAs I have right, that I know to you joint,\nI will a world your king, when you were he\nDr to chime to give my tongue, I shall,\nAnd for I think the old royal disgn,\nTherefore well in us; anding cursed, but a most\ndistager of them.\n\nPETER:\nHerward, for I have power.\n\nISABELLA:\nTell me racious child-night d",
+    "loss_curve": [
+      {
+        "step": 0,
+        "train": 6.4131,
+        "val_per_byte": 3.3195
+      },
+      {
+        "step": 200,
+        "train": 3.5564,
+        "val_per_byte": 1.9165
+      },
+      {
+        "step": 400,
+        "train": 3.2496,
+        "val_per_byte": 1.794
+      },
+      {
+        "step": 600,
+        "train": 2.9982,
+        "val_per_byte": 1.7075
+      },
+      {
+        "step": 800,
+        "train": 2.8967,
+        "val_per_byte": 1.6544
+      },
+      {
+        "step": 1000,
+        "train": 2.802,
+        "val_per_byte": 1.6025
+      },
+      {
+        "step": 1200,
+        "train": 2.7788,
+        "val_per_byte": 1.5839
+      }
+    ],
+    "notes": "Full 4-block Mini-GPT (Attention + GELU MLP + Residual Stream + Pre-LayerNorm) over ~123 chars of context.",
+    "timestamp": "2026-12-26 12:23 UTC"
   }
 ]
