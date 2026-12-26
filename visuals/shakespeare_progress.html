@@ -535,6 +535,58 @@ const RUNS = [
     ],
     "notes": "Char-level with 4 causal attention head(s) over T=32 context window.",
     "timestamp": "2026-12-26 11:19 UTC"
+  },
+  {
+    "id": "m2_bpe512_attn_4h",
+    "milestone": "M2",
+    "name": "BPE-512 Attention (4h)",
+    "architecture": "1-layer Causal Multi-Head Attention (4x d_k=16, C=64, T=32)",
+    "tokenizer": "BPE",
+    "vocab_size": 512,
+    "params": 84544,
+    "compression_ratio": 1.93,
+    "train_loss": 3.1209,
+    "val_loss": 3.3935,
+    "val_loss_per_byte": 1.7581,
+    "bpb": 2.5363,
+    "steps": 2500,
+    "train_time_sec": 43.43,
+    "device": "cpu",
+    "sample_text": "CAMILLO:\nYou have how you savy by their, no have\nfut in ourselvest: and intward, and I schepase the stone office: what is pate.\nOrash one of nothingsing.\nThoughter herself, I wash,\nLo: thummentery.",
+    "loss_curve": [
+      {
+        "step": 0,
+        "train": 6.5566,
+        "val_per_byte": 3.3899
+      },
+      {
+        "step": 500,
+        "train": 3.6407,
+        "val_per_byte": 1.9604
+      },
+      {
+        "step": 1000,
+        "train": 3.415,
+        "val_per_byte": 1.8648
+      },
+      {
+        "step": 1500,
+        "train": 3.249,
+        "val_per_byte": 1.8175
+      },
+      {
+        "step": 2000,
+        "train": 3.1892,
+        "val_per_byte": 1.776
+      },
+      {
+        "step": 2500,
+        "train": 3.1209,
+        "val_per_byte": 1.7581
+      }
+    ],
+    "notes": "BPE-512 (1.93x) + 4-head causal attention over T=32 tokens (~61 chars). 3x fewer params than BPE Bigram!",
+    "timestamp": "2026-12-26 11:23 UTC"
   }
 ];
 /* SHAKESPEARE_DATA_END */

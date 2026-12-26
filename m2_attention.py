@@ -9,6 +9,7 @@ import torch.nn.functional as F
 
 from experiment_log import log_run
 from m1_bigram import CharTokenizer, estimate_loss, get_batch, load_tinyshakespeare
+from m1b_bpe_bigram import BPETokenizer
 
 
 class Head(nn.Module):
@@ -156,6 +157,80 @@ def train_attention(
     return model, tokenizer
 
 
+def train_bpe_attention(
+    vocab_size: int = 512,
+    n_head: int = 4,
+    n_embd: int = 64,
+    block_size: int = 32,
+    max_steps: int = 2500,
+    batch_size: int = 32,
+    lr: float = 3e-3,
+) -> tuple[AttentionLanguageModel, BPETokenizer]:
+    torch.manual_seed(1337)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    text = load_tinyshakespeare()
+    tokenizer = BPETokenizer.train(text, vocab_size=vocab_size)
+    token_ids = tokenizer.encode(text)
+    ratio = len(text.encode("utf-8")) / len(token_ids)
+
+    data = torch.tensor(token_ids, dtype=torch.long)
+    n = int(0.9 * len(data))
+    train_data, val_data = data[:n], data[n:]
+
+    model = AttentionLanguageModel(tokenizer.vocab_size, n_embd, n_head, block_size).to(device)
+    n_params = sum(p.numel() for p in model.parameters())
+    print(f"\n=== Milestone 2b: BPE-{vocab_size} Causal Self-Attention ({n_head} heads, C={n_embd}, T={block_size}) ===")
+    print(f"Device: {device} | Params: {n_params:,} | Compression: {ratio:.2f}x | Random baseline ln(V) = {math.log(vocab_size):.4f}")
+
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
+    loss_curve: list[dict[str, float]] = []
+    best_val = math.inf
+    t0 = time.perf_counter()
+
+    for step in range(max_steps + 1):
+        if step % 500 == 0:
+            losses = estimate_loss(model, train_data, val_data, batch_size, block_size, device)
+            val_per_byte = losses["val"] / ratio
+            best_val = min(best_val, losses["val"])
+            loss_curve.append({"step": step, "train": round(losses["train"], 4), "val_per_byte": round(val_per_byte, 4)})
+            print(f"  step {step:4d} | train={losses['train']:.4f} | val={losses['val']:.4f} | loss/byte={val_per_byte:.4f}")
+
+        xb, yb = get_batch(train_data, batch_size, block_size, device)
+        _, loss = model(xb, yb)
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        optimizer.step()
+
+    elapsed = time.perf_counter() - t0
+    start_id = tokenizer.encode("\n")[0]
+    start_ctx = torch.tensor([[start_id]], dtype=torch.long, device=device)
+    sample = tokenizer.decode(model.generate(start_ctx, max_new_tokens=100, temperature=0.8)[0].tolist()).strip()
+    print(f"\n--- Sample (BPE-{vocab_size} Attention {n_head}h, T=0.8, {elapsed:.1f}s) ---")
+    print(sample)
+
+    log_run(
+        run_id=f"m2_bpe{vocab_size}_attn_{n_head}h",
+        milestone="M2",
+        name=f"BPE-{vocab_size} Attention ({n_head}h)",
+        architecture=f"1-layer Causal Multi-Head Attention ({n_head}x d_k={n_embd // n_head}, C={n_embd}, T={block_size})",
+        tokenizer="BPE",
+        vocab_size=tokenizer.vocab_size,
+        params=n_params,
+        compression_ratio=ratio,
+        train_loss=loss_curve[-1]["train"],
+        val_loss=best_val,
+        steps=max_steps,
+        train_time_sec=elapsed,
+        device=device,
+        sample_text=sample,
+        loss_curve=loss_curve,
+        notes=f"BPE-{vocab_size} ({ratio:.2f}x) + {n_head}-head causal attention over T={block_size} tokens (~{int(block_size * ratio)} chars). 3x fewer params than BPE Bigram!",
+    )
+    return model, tokenizer
+
+
 if __name__ == "__main__":
     train_attention(n_head=1)
     train_attention(n_head=4)
+    train_bpe_attention(vocab_size=512, n_head=4)
