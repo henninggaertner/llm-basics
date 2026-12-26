@@ -431,6 +431,110 @@ const RUNS = [
     ],
     "notes": "Same Bigram model, 1.93x BPE compression. Huge -0.58 drop in loss/byte; slight val overfitting after step 1600.",
     "timestamp": "2026-12-25 20:17 UTC"
+  },
+  {
+    "id": "m2_char_attn_1h",
+    "milestone": "M2",
+    "name": "Char Attention (1h)",
+    "architecture": "1-layer Causal Multi-Head Attention (1x d_k=64, C=64, T=32)",
+    "tokenizer": "Char",
+    "vocab_size": 65,
+    "params": 26881,
+    "compression_ratio": 1.0,
+    "train_loss": 2.1765,
+    "val_loss": 2.2279,
+    "val_loss_per_byte": 2.2279,
+    "bpb": 3.2142,
+    "steps": 2500,
+    "train_time_sec": 19.39,
+    "device": "cpu",
+    "sample_text": "Sher comesto theave you mer dound you nour weres theard lon'llake ther, ropay haverkie, ast llo th cheren thes, the sour byour lifur bur comy tmy sopene come shy sonete, sonvis.\n\nET:\nHand you sh cen t",
+    "loss_curve": [
+      {
+        "step": 0,
+        "train": 4.5599,
+        "val_per_byte": 4.5591
+      },
+      {
+        "step": 500,
+        "train": 2.2517,
+        "val_per_byte": 2.2937
+      },
+      {
+        "step": 1000,
+        "train": 2.192,
+        "val_per_byte": 2.2581
+      },
+      {
+        "step": 1500,
+        "train": 2.1881,
+        "val_per_byte": 2.2473
+      },
+      {
+        "step": 2000,
+        "train": 2.1828,
+        "val_per_byte": 2.2312
+      },
+      {
+        "step": 2500,
+        "train": 2.1765,
+        "val_per_byte": 2.2279
+      }
+    ],
+    "notes": "Char-level with 1 causal attention head(s) over T=32 context window.",
+    "timestamp": "2026-12-26 11:19 UTC"
+  },
+  {
+    "id": "m2_char_attn_4h",
+    "milestone": "M2",
+    "name": "Char Attention (4h)",
+    "architecture": "1-layer Causal Multi-Head Attention (4x d_k=16, C=64, T=32)",
+    "tokenizer": "Char",
+    "vocab_size": 65,
+    "params": 26881,
+    "compression_ratio": 1.0,
+    "train_loss": 1.993,
+    "val_loss": 2.0989,
+    "val_loss_per_byte": 2.0989,
+    "bpb": 3.0281,
+    "steps": 2500,
+    "train_time_sec": 27.2,
+    "device": "cpu",
+    "sample_text": "SICINIUS:\nHod mane my be shall and sove\nsen; and theard, on't, finectearrien reave kno, and your jourenen they, the sour beor come\nThe rrcherenmy sopereachis leser anter done sites.\n\nHARD you shore:\nA",
+    "loss_curve": [
+      {
+        "step": 0,
+        "train": 4.5649,
+        "val_per_byte": 4.5642
+      },
+      {
+        "step": 500,
+        "train": 2.2092,
+        "val_per_byte": 2.2482
+      },
+      {
+        "step": 1000,
+        "train": 2.0853,
+        "val_per_byte": 2.1684
+      },
+      {
+        "step": 1500,
+        "train": 2.0518,
+        "val_per_byte": 2.1333
+      },
+      {
+        "step": 2000,
+        "train": 2.021,
+        "val_per_byte": 2.1151
+      },
+      {
+        "step": 2500,
+        "train": 1.993,
+        "val_per_byte": 2.0989
+      }
+    ],
+    "notes": "Char-level with 4 causal attention head(s) over T=32 context window.",
+    "timestamp": "2026-12-26 11:19 UTC"
   }
 ];
 /* SHAKESPEARE_DATA_END */
